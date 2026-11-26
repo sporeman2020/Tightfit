@@ -662,6 +662,51 @@ Rack: middle</pre>` },
     desk.appendChild(icon);
   });
 
+  // Paint: a desktop icon (double-click), and the sunrise opens it when you resist for 20 seconds.
+  const PAINT_COLOURS = ["#000000", "#ffffff", "#c8452f", "#d9a72b", "#34c759", "#4c8dff", "#ff6fb4", "#800000"];
+  function openPaint() {
+    const win = createWindow("Paint", 0);
+    win.classList.add("paint-win");
+    const tabs = win.querySelector(".tabs"); if (tabs) tabs.remove();
+    const area = win.querySelector(".content-area");
+    area.innerHTML = `
+      <div class="paint-bar" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px;">
+        ${PAINT_COLOURS.map((c, k) => `<button type="button" class="paint-sw" data-c="${c}" aria-label="Colour ${c}" style="width:22px;height:22px;background:${c};border:${k ? "1px solid #2a0808" : "2px solid #fff"};cursor:pointer"></button>`).join("")}
+        <select class="paint-size" aria-label="Brush size"><option value="2">Thin</option><option value="6" selected>Medium</option><option value="14">Thick</option></select>
+        <button type="button" class="paint-erase">Eraser</button>
+        <button type="button" class="paint-clear">Clear</button>
+      </div>
+      <canvas class="paint-canvas" width="480" height="300" style="display:block;width:100%;height:auto;background:#fff;touch-action:none;cursor:crosshair"></canvas>`;
+    const cv = area.querySelector(".paint-canvas"), c2 = cv.getContext("2d");
+    c2.lineCap = "round"; c2.lineJoin = "round";
+    let colour = "#000000", erasing = false, drawing = false, last = null;
+    const size = area.querySelector(".paint-size");
+    const pos = ev => { const r = cv.getBoundingClientRect(); return [(ev.clientX - r.left) * cv.width / r.width, (ev.clientY - r.top) * cv.height / r.height]; };
+    area.querySelectorAll(".paint-sw").forEach(b => b.addEventListener("click", () => { colour = b.dataset.c; erasing = false; }));
+    area.querySelector(".paint-erase").addEventListener("click", () => { erasing = !erasing; });
+    area.querySelector(".paint-clear").addEventListener("click", () => { c2.fillStyle = "#fff"; c2.fillRect(0, 0, cv.width, cv.height); });
+    cv.addEventListener("pointerdown", ev => { drawing = true; cv.setPointerCapture(ev.pointerId); last = pos(ev); win.style.zIndex = ++z; });
+    cv.addEventListener("pointermove", ev => {
+      if (!drawing) return;
+      const p = pos(ev);
+      c2.strokeStyle = erasing ? "#fff" : colour; c2.lineWidth = Number(size.value);
+      c2.beginPath(); c2.moveTo(last[0], last[1]); c2.lineTo(p[0], p[1]); c2.stroke();
+      last = p;
+    });
+    const stop = () => { drawing = false; last = null; };
+    cv.addEventListener("pointerup", stop); cv.addEventListener("pointercancel", stop);
+    c2.fillStyle = "#fff"; c2.fillRect(0, 0, cv.width, cv.height);
+    return win;
+  }
+  window.tightfitOpenPaint = openPaint;
+  const paintIcon = document.createElement("div");
+  paintIcon.className = "icon";
+  paintIcon.style.left = (12 + (iconNames.length % 2) * 92) + "px";
+  paintIcon.style.top = (12 + Math.floor(iconNames.length / 2) * 92) + "px";
+  paintIcon.innerHTML = `<svg viewBox="0 0 40 40" width="40" height="40" role="img" aria-label="Paint icon"><rect x="4" y="4" width="32" height="32" fill="#fff" stroke="#2a0808" stroke-width="2"/><circle cx="14" cy="16" r="4" fill="#c8452f"/><circle cx="26" cy="16" r="4" fill="#4c8dff"/><path d="M10 30 Q20 18 30 30" fill="none" stroke="#34c759" stroke-width="3"/></svg><span contenteditable="true" spellcheck="false">Paint</span>`;
+  paintIcon.addEventListener("dblclick", openPaint);
+  desk.appendChild(paintIcon);
+
   // Sticky notes (editable, draggable).
   const notes = [
     "Ask about the ganache. Check the oven at 170 fan.",
@@ -2001,6 +2046,8 @@ Rack: middle</pre>` },
           'diffuseColor.rgb *= mix(0.4, 1.0, ca);'].join('\n'));
     };
     var ground = new THREE.Mesh(gGeo, gmat); ground.frustumCulled = false; sc.add(ground);
+    // the resistance arena: a 360-degree funnel around the hedron, built now and shown once the walk starts
+    if (window.SunriseFunnel) window.SunriseFunnel.build(THREE, sc, tex, 0, -410);
     var underlay = new THREE.Mesh(new THREE.PlaneGeometry(140, 480), new THREE.MeshBasicMaterial({ color: 0x2a0808 })); underlay.rotation.x = -Math.PI / 2; underlay.position.set(0, -14, -245); sc.add(underlay);   // deep down the cut, and hazier the further it goes
     // towers stand on the sheet, so when it folds they go with it and the ones on the upper fold hang over you. They are short down the middle and
     // grow taller toward the sides (and toward the distance); a street is left open down the middle.
@@ -2135,7 +2182,7 @@ Rack: middle</pre>` },
       hed.lookAt(cam.position);                                                                  // it faces you; the whole never travels, only its parts move
       var tx = ptr ? ptr.x : Math.sin(T * 0.7) * 0.35, ty = ptr ? ptr.y : Math.sin(T * 0.53 + 1) * 0.25;
       gaze.x += (tx - gaze.x) * 0.05; gaze.y += (ty - gaze.y) * 0.05; hed.rotateY(gaze.x * 0.12); hed.rotateX(-gaze.y * 0.1);
-      irisG.rotation.z = T * 0.18; lidG.rotation.z = Math.sin(T * 0.4) * 0.05; shellG.rotation.set(Math.sin(T * 0.3) * 0.05, Math.cos(T * 0.25) * 0.05, -T * 0.04); spearG.rotation.z = Math.sin(T * 0.6) * 0.14; diskA.rotation.y = T * 0.22;
+      irisG.rotation.z = T * 0.18 * (1 + 0.4 * (window.__hedPhase || 0)); lidG.rotation.z = Math.sin(T * 0.4) * 0.05; shellG.rotation.set(Math.sin(T * 0.3) * 0.05, Math.cos(T * 0.25) * 0.05, -T * 0.04); spearG.rotation.z = Math.sin(T * 0.6) * 0.14; diskA.rotation.y = T * 0.22;
       var ringK = sm((440 - cam.position.distanceTo(hed.position)) / 380);                       // as you walk in, the outermost ring stands up on end: its top and bottom reach the highest and lowest points, so the hedron reads taller and bigger
       // disk B only turns once you are close enough (ringK is 0 far away, 1 close), so its spin builds up as you approach
       diskB.userData.spin = (diskB.userData.spin || 0) + ringK * 0.01; diskB.rotation.y = -diskB.userData.spin;
@@ -2450,30 +2497,107 @@ Rack: middle</pre>` },
     if (kal.on) { kaleidoStep(dt); cam.position.copy(kal.camPos); lookFree(pst.hedWorld); voidSphere.visible = false; sPrompt.style.display = "none"; return; }
     if (pst.final) { voidSphere.visible = false; sPrompt.style.display = "none"; if (!tunnelOn) startTunnel(); tunnelStep(T); cam.position.copy(tunnelC).add(new V3(0, 0, -4.5)); lookFree(new V3(tunnelC.x, tunnelC.y, tunnelC.z)); return; }   // outside the core sphere (radius 3), so nothing covers the camera
     if (T < 14 || !boardReady) return;   // the figure only starts once the first board message is written
-    if (!pst.on) { pst.on = true; person.visible = true; pst.x = 0; pst.y = 0; pst.vy = 0; pst.z = 22; pst.hedWorld.copy(hed.position); }
+    if (!pst.on) {
+      pst.on = true; person.visible = true; pst.x = 0; pst.y = 0; pst.vy = 0; pst.z = 22; pst.hedWorld.copy(hed.position);
+      // the towers and folding sheet give way to the funnel for the walk
+      if (window.SunriseFunnel) {
+        ground.visible = false; underlay.visible = false;
+        inst.forEach(function (g) { g.up.visible = false; });
+        window.SunriseFunnel.setVisible(true);
+      }
+    }
     var fwd = 0, back = (keysDown.ArrowDown || keysDown.s) ? 1 : 0;   // W is disabled for now
     var side = (keysDown.ArrowRight || keysDown.d) ? 1 : ((keysDown.ArrowLeft || keysDown.a) ? -1 : 0);
     var holdingS = back === 1;
-    pst.hold = holdingS ? pst.hold + dt : 0;
-    var dx = side * 3.2 * dt, dz = 0, dyv = 0;                        // S holds you still; W is disabled for now
+    pst.hold = holdingS ? (T < (pst.shieldUntil || 0) ? pst.hold : pst.hold + dt) : 0;   // a Shield spell holds the core pull where it is
+    var dx = 0, dz = 0, dyv = 0;                        // S holds you still; W is disabled for now; A/D orbit (below)
     var hw = pst.hedWorld, dist = Math.hypot(hw.x - pst.x, hw.z - pst.z, hw.y - pst.y), prox = Math.max(0, Math.min(1, 1 - dist / 440));
-    if (!holdingS) {
+    if (!holdingS && !pst.resisted) {
       // walk straight forward into the hedron's halo
       var px = hw.x - pst.x, py = hw.y - pst.y, pz = hw.z - pst.z, pl = Math.hypot(px, py, pz) || 1;   // aimed at the hedron's centre: the figure keeps accelerating in, and holding S pauses it   // stop 25 units in front of the hedron, short of its surface   // toward the bright ring at the hedron centre
       pst.walkT = (pst.walkT || 0) + dt;   // time spent walking, so the speed grows exponentially
       var sp = 4.0 * Math.exp(0.04 * pst.walkT);
-      var step = sp * dt; dx += px / pl * step; dz += pz / pl * step; dyv += py / pl * step;   // never overshoot the stopping point
+      var spellMul = (T < (pst.boostUntil || 0) ? 2 : 1) * (T < (pst.slowUntil || 0) ? 0.4 : 1);   // Push doubles your speed, Slow cuts it to 40%
+      var step = sp * dt * spellMul; dx += px / pl * step; dz += pz / pl * step; dyv += py / pl * step;   // never overshoot the stopping point
     }    pst.vy = 0;    if (pst.y <= 0) { pst.y = 0; if (pst.vy < 0) pst.vy = 0; }
-    pst.x += dx; pst.z += dz; pst.y += dyv;
+    pst.x += dx; pst.z += dz;
+    // after the resist: W moves you toward the hedron, S moves you back out; nothing pulls you in
+    if (pst.resisted) {
+      // W and S move you in and out across the flat middle of the funnel (it never climbs)
+      var rdx = pst.x - hw.x, rdz = pst.z - hw.z, rdd = Math.hypot(rdx, rdz) || 1;
+      var rmv = (keysDown.ArrowUp || keysDown.w ? -1 : 0) + (keysDown.ArrowDown || keysDown.s ? 1 : 0);
+      var rad = Math.max(60, Math.min(230, rdd + rmv * 90 * dt));
+      pst.x = hw.x + rdx / rdd * rad; pst.z = hw.z + rdz / rdd * rad;
+      // A or D: you hop, and keep hopping while held, drifting round the towers
+      if (side !== 0 && pst.onGround !== false && T >= (pst.nextHop || 0)) { pst.jumpV = 9.5; pst.onGround = false; pst.nextHop = T + 0.9; }
+      pst.jumpV = (pst.jumpV || 0) - 24 * dt;
+      var jy = (pst.jumpY || 0) + pst.jumpV * dt;
+      if (jy <= 0) { jy = 0; pst.jumpV = 0; pst.onGround = true; }
+      pst.jumpY = jy;
+      pst.y = jy;
+    } else if (window.SunriseFunnel) {
+      // before the resist the figure's height follows the curve of the floor, so it climbs as it nears the rim
+      pst.y = window.SunriseFunnel.floorY(Math.hypot(pst.x - hw.x, pst.z - hw.z));
+    } else pst.y += dyv;
+    // A/D orbit the figure around the hedron (and the towers on its floor), at its current distance
+    if (side !== 0) {
+      var ox = pst.x - hw.x, oz = pst.z - hw.z, oa = side * 0.9 * dt, oc = Math.cos(oa), os = Math.sin(oa);
+      pst.x = hw.x + ox * oc - oz * os; pst.z = hw.z + ox * os + oz * oc;
+    }
     person.position.set(pst.x, pst.y, pst.z);
     cam.position.set(pst.x, pst.y + 2.6, pst.z + 4.2);
     // the look target moves from the figure toward the hedron as the figure rises
     cam.lookAt(hw.x, pst.y + 1.3, hw.z + 65);   // look straight ahead at the ring
-    if (!holdingS && !kal.done && cam.position.distanceTo(pst.hedWorld) < 30) { kal.on = true; kal.t = 0; kal.next = 2; kal.glitches = 0; kal.glitchFrames = 0; kal.camPos = cam.position.clone().add(cam.position.clone().sub(pst.hedWorld).normalize().multiplyScalar(8)); }   // pulled back 8 units away from the hedron so the view stays clear of it
+    // a subtle lean into A or D while you're moving round the towers: the camera rolls a little and settles back
+    var leanTarget = pst.resisted && side !== 0 ? side * -0.035 : 0;
+    pst.lean = (pst.lean || 0) + (leanTarget - (pst.lean || 0)) * Math.min(1, dt * 6);
+    cam.rotateZ(pst.lean);
+    if (!holdingS && !pst.resisted && !kal.done && cam.position.distanceTo(pst.hedWorld) < 30) { setBoard("BOARD: Welcoming/Absorb/Willing"); kal.on = true; kal.t = 0; kal.next = 2; kal.glitches = 0; kal.glitchFrames = 0; kal.camPos = cam.position.clone().add(cam.position.clone().sub(pst.hedWorld).normalize().multiplyScalar(8)); }   // pulled back 8 units away from the hedron so the view stays clear of it
     sPrompt.style.display = "flex";
     sPrompt.style.opacity = holdingS ? "1" : String((0.5 + 0.5 * Math.sin(T * 7)).toFixed(2));
     sPrompt.style.borderWidth = holdingS ? "3px" : "2px";
-    if (pst.hold >= 210) { pst.final = true; lightsOff = true; person.visible = false; voidSphere.visible = false; sPrompt.style.display = "none"; setBoard("BOARD: Fear/Allowance/Grip"); }
+    if (pst.hold >= 20 && !pst.resisted) {
+      // resisting for 20 s: the Fear board, then the boss fight starts in the funnel. From here W and S move you
+      // in and out, A and D orbit, and nothing pulls you in.
+      pst.resisted = true; voidSphere.visible = false; sPrompt.style.display = "none";
+      setBoard("BOARD: Fear/Allowance/Grip");
+      startBossFight();
+    }
+    function startBossFight() {
+      if (window.HedronBar) window.HedronBar.reveal(wrap);
+      // the 2D battle: the figure is projected onto the screen so the strikes can aim at it
+      var toScreen = function (x, y, z) {
+        var v = new THREE.Vector3(x, y, z).project(cam);
+        return { x: (v.x + 1) / 2 * VW, y: (1 - v.y) / 2 * VH };
+      };
+      if (window.HedronBattle) window.HedronBattle.start({
+        getPlayer: function () { var s = toScreen(pst.x, pst.y + 1.3, pst.z); return { x: s.x, y: s.y, air: pst.jumpY || 0 }; },
+        getTower: function () {
+          var t = window.SunriseFunnel && window.SunriseFunnel.nearestTower(pst.x, pst.z);
+          if (!t) return null;
+          var s = toScreen(t.x, 0, t.z); return { x: s.x, y: s.y };
+        },
+        getPhase: function () { return window.HedronBar ? window.HedronBar.phase() : 1; },
+        onHit: function () { wrap.animate([{ transform: "translate(-6px,3px)" }, { transform: "translate(5px,-4px)" }, { transform: "none" }], { duration: 240 }); },
+        onCast: function (kind, damage) { if (window.HedronBar) window.HedronBar.damage(damage); }
+      });
+      // quick time events: a hit damages the bar, a miss shakes the screen
+      if (window.HedronQTE && window.HedronBar) window.HedronQTE.start({
+        phase: function () { return window.HedronBar.phase(); },
+        onHit: function () { window.HedronBar.damage(34); },
+        onMiss: function () {}
+      });
+      // the hedron lobs particles at the cursor; a landing near it is a hit (shakes the page for now)
+      if (window.HedronVolley) window.HedronVolley.start({
+        phase: function () { return window.HedronBar.phase(); },
+        origin: function () {
+          var b = document.querySelector(".hedbar"); if (!b) return null;
+          var r = b.getBoundingClientRect(); return { x: r.left + r.width * 0.2, y: r.bottom };
+        },
+        onHit: function () { document.body.animate([{ filter: "brightness(1.8)" }, { filter: "none" }], { duration: 260 }); },
+        onMiss: function () {}
+      });
+    }
   }  function draw(T) {
       var s1 = sm((T - 0.6) / 6.0), L = sm((T - 2.0) / 3.5), Z = sm((T - 8.0) / 6.0);
       cam.rotation.set(-Math.PI / 2 + s1 * (Math.PI / 2 - 0.02), 0, 0);                      // looking straight down at first, then up toward the horizon
@@ -2510,13 +2634,43 @@ Rack: middle</pre>` },
     }
     function end() {
       if (ended) return; ended = true; cancelAnimationFrame(raf); wrap.style.opacity = 0; showAll();
+      if (window.SunriseSpells) window.SunriseSpells.destroy();
+      if (window.HedronBattle) window.HedronBattle.stop();
+      if (window.HedronBar && !pst.resisted) window.HedronBar.destroy();   // after a resist, the bar stays on the page
+      window.__hedPhase = 0; window.__sunriseHitstop = 0;
       setTimeout(function () { renderer.dispose(); window.removeEventListener("pointermove", onPtr); look.drag = null; window.removeEventListener("keydown", onEsc); wrap.remove(); }, 1000);
     }
     function onEsc(e) { if (e.key === "Escape") { e.preventDefault(); end(); } }      // Esc is the only way out
     window.addEventListener("keydown", onEsc);
+    // spells: draw a shape while you walk (see sunrise-spells.js); the game side lives here
+    if (window.SunriseSpells) window.SunriseSpells.init(wrap, {
+      canCast: function () { return pst.on && !kal.on && !pst.final && !ended && !tunnelOn; },
+      // Spells are targeted attacks, not movement: once the fight has started, a spell flies from where it was
+      // drawn to the nearest hedron strike (see hedron-battle.js). Before that there is nothing to aim at.
+      apply: function (kind, end) {
+        if (pst.resisted && window.HedronBattle && end && end.length) window.HedronBattle.cast(kind, end);
+      }
+    });
+    if (window.HedronBar) window.HedronBar.init(wrap, {
+      name: "THE HEDRON", segments: 4, hpPerSegment: 100,
+      onPhase: function (n) {
+        // each bar that empties starts the next phase: the iris turns faster, and the impact plays
+        window.__hedPhase = n - 1;
+        if (window.SunriseSpells) window.SunriseSpells.impact("push");
+      },
+      onDefeat: function () {
+        if (window.HedronQTE) window.HedronQTE.stop();
+        if (window.HedronVolley) window.HedronVolley.stop();
+        // the hedron is down: the sunrise clears and the Paint window opens on the desk
+        setTimeout(function () {
+          end();
+          setTimeout(function () { if (window.tightfitOpenPaint) window.tightfitOpenPaint(); }, 1100);
+        }, 1500);
+      }
+    });
     if (fixedT !== null) { wrap.style.opacity = 1; draw(fixedT); return; }
     var t0 = performance.now(); requestAnimationFrame(function () { wrap.style.opacity = 1; });
-    (function loop(now) { if (ended) return; var T = Math.max(0, (now - t0) / 1000); try { draw(T); } catch (err) { if (window.console) console.error(err); } raf = requestAnimationFrame(loop); })(t0);        // a frame can never kill the loop; and the first frame's timestamp can come a hair before t0, so T never goes negative        // it never ends by itself
+    (function loop(now) { if (ended) return; var T = Math.max(0, (now - t0) / 1000); if (window.__sunriseHitstop > 0) { window.__sunriseHitstop--; raf = requestAnimationFrame(loop); return; } try { draw(T); } catch (err) { if (window.console) console.error(err); } raf = requestAnimationFrame(loop); })(t0);        // a frame can never kill the loop; and the first frame's timestamp can come a hair before t0, so T never goes negative        // it never ends by itself
   }  function start() {
     if (on) return; on = true; window.tightfitSunriseOn = true;
     hideAll();
@@ -3771,7 +3925,13 @@ Rack: middle</pre>` },
   document.addEventListener("compositionend", mjTyped, true);
   window.addEventListener("keydown", function (e) { if (open && e.key === "Escape") closeDlg(); });
 })();
-</script></body>
+</script>
+<script src="hedron-bar.js"></script>
+<script src="hedron-qte.js"></script>
+<script src="hedron-volley.js"></script>
+<script src="sunrise-funnel.js"></script>
+<script src="hedron-battle.js"></script>
+<script src="sunrise-spells.js"></script></body>
 </html>
 
 <style>
