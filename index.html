@@ -3399,10 +3399,12 @@ function playTileClick() {
     function gameTile(t, flat) {
       var g = makePiece();
       var jadeMat = g.children[0].material;   // the jade stays on the back as the backing
-      var bgeo = new THREE.ExtrudeGeometry(pieceRound(0.5, 0.7, 0.06), { depth: 0.34 / 3, bevelEnabled: false, curveSegments: 3 });
-      g.children[1].geometry = bgeo; g.children[1].material = jadeMat;
+      // the jade back is the thick side; the type face is the thin one (the front faces up, so it is the one you read)
+      var bgeo = new THREE.ExtrudeGeometry(pieceRound(0.5, 0.7, 0.06), { depth: 0.34 * 2 / 3, bevelEnabled: false, curveSegments: 3 });
+      g.children[1].geometry = bgeo; g.children[1].material = jadeMat; g.children[1].position.z = -0.17;   // back: z -0.17 to 0.06
       // your hand shows the style sheet on the face you see (the front), not the jade back
-      var fgeo = new THREE.ExtrudeGeometry(pieceRound(0.5, 0.7, 0.06), { depth: 0.34 * 2 / 3, bevelEnabled: false, curveSegments: 3 });
+      var fgeo = new THREE.ExtrudeGeometry(pieceRound(0.5, 0.7, 0.06), { depth: 0.34 / 3, bevelEnabled: false, curveSegments: 3 });
+      g.children[0].position.z = 0.17 - 0.34 / 3;   // front: 0.06 to 0.17, so the two sides meet with no gap
       typeUVFront(fgeo, t);
       // the decal is on the front face only (extrude group 0); the sides of the front third stay plain white (group 1)
       g.children[0].geometry = fgeo; g.children[0].material = [typeMats[t], pieceWhite];
