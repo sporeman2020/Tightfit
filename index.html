@@ -3487,8 +3487,15 @@ function playTileClick() {
       gameHud.style.pointerEvents = "none";
       showLaggedDiscards(S);
     }
+    // the draw: who was tenpai and the points each seat gains or loses
+    function exhaustedText(r, names) {
+      var who = function (p) { return p === 0 ? "you" : names[p]; };
+      var ten = r.tenpai.length ? r.tenpai.map(who).join(", ") : "nobody";
+      var pay = r.delta.map(function (d, p) { return d ? who(p) + " " + (d > 0 ? "+" : "") + d : ""; }).filter(Boolean).join(", ");
+      return "Hand over: a draw (wall ran out). Tenpai: " + ten + (pay ? ". Points: " + pay : ". No payments: all tenpai or all noten");
+    }
     function gameResultText(S, names) {                // who won, how, and every yakuman the hand held
-      var r = S.result; if (r && r.type === "exhausted") return "Hand over: a draw, the wall ran out"; if (!r) return "Hand over: no result recorded"; if (r.winner === undefined) return "Hand over: " + r.type + " (no winner recorded)";
+      var r = S.result; if (r && r.type === "exhausted") return exhaustedText(r, names); if (!r) return "Hand over: no result recorded"; if (r.winner === undefined) return "Hand over: " + r.type + " (no winner recorded)";
       var shape = { standard: "", chiitoitsu: " (seven pairs)", kokushi: " (thirteen orphans)" }[r.shape] || "";
       var how = { rinshan: ", rinshan kaihou", haitei: ", haitei raoyue", houtei: ", houtei raoyui" }[r.how] || "";
       var yk = (r.yakuman || []).map(function (y) { return y.name + (y.double ? " (double)" : ""); });
@@ -4514,7 +4521,7 @@ function playTileClick() {
       hands: [[], [], [], []], melds: [[], [], [], []], discards: [[], [], [], []], riichi: [false, false, false, false],
       dealer: dealer, roundWind: roundWind, seatWind: [0, 1, 2, 3].map(function (s) { return 27 + (s - dealer + 4) % 4; }),
       turn: dealer, phase: 'discard', queue: [], over: false, result: null, humans: opts.humans || [opts.human === undefined ? 0 : opts.human], human: (opts.humans || [opts.human === undefined ? 0 : opts.human])[0],
-      last: null, canTsumo: false, rand: rand,
+      last: null, canTsumo: false, rand: rand, points: [25000, 25000, 25000, 25000],   // each seat's points (the draw payments move them)
       drawn: [0, 0, 0, 0], lastDraw: [null, null, null, null], called: false, rinshanPending: false, renhou: !!opts.renhou   // tenhou/chiihou/renhou need each seat's draw count and whether anyone has called
     };
     var split = splitWall(opts, rand, dealer);   // the dead wall is kept back for kan replacements, taken in order from its first stack
@@ -4528,8 +4535,29 @@ function playTileClick() {
     return S;
   }
 
+  // tenpai: one more tile would complete the hand's shape (a yaku is not needed to be waiting)
+  function isTenpai(hand, melds) {
+    for (var t = 0; t < 34; t++) if (MJ.canWin(hand.concat([t]), melds.length)) return true;
+    return false;
+  }
+  // the exhaustive draw (ryuukyoku): the seats that are tenpai share a 3000 pool paid by the seats that are not (noten).
+  // Nobody tenpai, or everybody tenpai, means no payment.
+  function exhaustedResult(S) {
+    var tenpai = [0, 1, 2, 3].filter(function (p) { return isTenpai(S.hands[p], S.melds[p]); });
+    var n = tenpai.length, delta = [0, 0, 0, 0];
+    if (n > 0 && n < 4) {
+      var perNoten = 3000 / (4 - n);   // what each noten seat pays in total, split among the tenpai seats
+      [0, 1, 2, 3].forEach(function (p) {
+        if (tenpai.indexOf(p) >= 0) return;
+        delta[p] -= perNoten;
+        tenpai.forEach(function (q) { delta[q] += perNoten / n; });
+      });
+    }
+    delta.forEach(function (d, p) { S.points[p] += d; });
+    return { type: 'exhausted', tenpai: tenpai, delta: delta };
+  }
   function draw(S, seat) {
-    if (S.wall.length === 0) { S.over = true; S.result = { type: 'exhausted' }; return null; }   // no dead wall: draws run until the wall is empty
+    if (S.wall.length === 0) { S.over = true; S.result = exhaustedResult(S); return null; }   // no dead wall: draws run until the wall is empty
     var t = S.wall.pop();
     S.hands[seat].push(t);
     S.drawn[seat]++; S.lastDraw[seat] = t;
