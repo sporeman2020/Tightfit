@@ -3142,7 +3142,9 @@ function playTileClick() {
     var handOwnMats = [];   // unlit materials made for the hand, disposed when the hand is redrawn                                // distance between tile centres (a tile is 0.324 wide)
     function handRect() {                                // the strip of the screen the hand is drawn in (CSS pixels, measured from the top-left)
       var W = rend.domElement.clientWidth, H = rend.domElement.clientHeight;
-      var hh = Math.round(Math.min(270, H * 0.32)), vw = Math.round(Math.min(W * 0.74, 1380)), bottom = 60;   // lower, close to the Sort button
+      var hh = Math.round(Math.min(270, H * 0.32)), vw = Math.round(Math.min(W * 0.74, 1380));
+      // the strip sits just above the Sort button: its bottom edge is the button's bottom offset, its height, and a small gap
+      var sortH = (typeof sortBtn !== 'undefined' && sortBtn) ? sortBtn.offsetHeight : 46, bottom = 16 + sortH + 8;
       return { x: Math.round((W - vw) / 2), w: vw, h: hh, bottom: bottom, top: H - bottom - hh, W: W, H: H };
     }
     function handClear() {
