@@ -3093,6 +3093,8 @@ function playTileClick() {
     // ---- the rules engine runs the turns; the table shows its hands and discards ----
     var GM = { G: null, started: false, handMeshes: [], discardMeshes: [] };
     window.__mjState = function () { return GM.G; };   // read-only test hook: the live engine state (no behaviour change)
+    // where a throw starts: each seat's own edge of the table, so the newest discard flies in from that player's side
+    var THROW_FROM = [[0, 0.5, 5.6], [5.6, 0.5, 0.6], [0, 0.5, -5.6], [-5.6, 0.5, 0.6]];
     var DISC = [[-1.9, 1.9, 0], [1.9, 1.9, Math.PI / 2], [1.9, -1.9, Math.PI], [-1.9, -1.9, -Math.PI / 2]];   // grids by seat: South, East side, North, West
     var gameHud = document.createElement("div");
     gameHud.style.cssText = "position:absolute;left:16px;top:16px;font:16px MGPixel, monospace;color:#fff;background:rgba(0,0,0,.45);padding:6px 10px;pointer-events:none;";
@@ -3405,6 +3407,17 @@ function playTileClick() {
           var lx = (dc - 2.5) * 0.324, lz = (dr - 2) * 0.428, yaw = g[2];   // five rows of six, centred   // the tile's real footprint, so the discards touch with no spacers
           m.rotation.order = "YXZ"; m.rotation.set(-Math.PI / 2, yaw, 0);   // face up (the type side is the top), and turned so the top of each tile points away from the player who threw it: it reads the right way up to them
           m.position.set(g[0] + lx * Math.cos(yaw) + lz * Math.sin(yaw), 0.12, g[1] - lx * Math.sin(yaw) + lz * Math.cos(yaw));
+          // the newest discard flies from the thrower's edge to its place (once per tile; a re-render does not replay it)
+          if (!GM.flying) GM.flying = {};
+          var fk = seat + ":" + k + ":" + t;
+          if (!GM.flying[fk] && k === pile.length - 1 && !S.over) {
+            GM.flying[fk] = performance.now();
+            m.userData.fly = { from: new THREE.Vector3(THROW_FROM[seat][0], THROW_FROM[seat][1], THROW_FROM[seat][2]), to: m.position.clone(), t0: GM.flying[fk] };
+            m.position.copy(m.userData.fly.from);
+          } else if (GM.flying[fk] && performance.now() - GM.flying[fk] < 420) {
+            m.userData.fly = { from: new THREE.Vector3(THROW_FROM[seat][0], THROW_FROM[seat][1], THROW_FROM[seat][2]), to: m.position.clone(), t0: GM.flying[fk] };
+            m.position.copy(m.userData.fly.from);
+          }
           tableGroup.add(m); GM.discardMeshes.push(m);
           // the most recent discard gets a soft yellow glow under it, so it is easy to spot
           if (S.last && S.last.seat === seat && k === pile.length - 1 && !S.over) {
@@ -3850,7 +3863,8 @@ function playTileClick() {
       var deadJx = [];
       for (var dk = 0; dk < 7; dk++) deadJx.push(34 + 2 * (10 + dk), 34 + 2 * (10 + dk) + 1);   // the West wall (section 1), stacks 10 to 16: its right-hand end from the West player's view
       GM.deadJx = deadJx;
-      GM.shown = [0, 0, 0, 0];   // bot tiles shown so far, per seat
+      GM.shown = [0, 0, 0, 0];
+      GM.flying = {};   // a new game: its throws fly in again   // bot tiles shown so far, per seat
       if (GM.showTimer) { clearTimeout(GM.showTimer); GM.showTimer = null; }
       GM.liveJx = [];
       for (var lj = 0; lj < 136; lj++) if (deadJx.indexOf(lj) < 0) GM.liveJx.push(lj);
@@ -4128,6 +4142,13 @@ function playTileClick() {
         b.c.style.display = v.z > 1 ? "none" : "block";
         b.c.style.left = ((v.x * 0.5 + 0.5) * ov.clientWidth) + "px";
         b.c.style.top = ((-v.y * 0.5 + 0.5) * ov.clientHeight) + "px";
+      });
+      // a thrown tile arcs from its thrower's edge onto the grid (about 0.4 seconds)
+      GM.discardMeshes.forEach(function (m) {
+        var f = m.userData && m.userData.fly; if (!f) return;
+        var p = Math.min(1, (performance.now() - f.t0) / 400), e = 1 - Math.pow(1 - p, 3);
+        m.position.set(f.from.x + (f.to.x - f.from.x) * e, f.from.y + (f.to.y - f.from.y) * e + 0.45 * Math.sin(Math.PI * e), f.from.z + (f.to.z - f.from.z) * e);
+        if (p >= 1) delete m.userData.fly;
       });
       rend.render(sc2, cam2);
       drawHand();
