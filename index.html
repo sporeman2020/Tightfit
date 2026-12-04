@@ -4582,14 +4582,29 @@ function playTileClick() {
     advance(S);
   }
 
+  // Bots call only when the call serves the hand. A pon or kan is taken for a dragon, the bot's own wind or the round wind (yakuhai),
+  // or for a terminal or honour tile. Otherwise (chi, or a simple-tile pon) the bot must already have a meld, and the call must keep a yaku.
+  function botWantsCall(S, p, opt) {
+    var t = S.last.t;
+    if (opt.type === 'pon' || opt.type === 'kan') {
+      var yakuhai = t >= 31 || t === S.seatWind[p] || t === 27 + S.roundWind;
+      var honourOrTerminal = t >= 27 || t % 9 === 0 || t % 9 === 8;
+      if (yakuhai || honourOrTerminal) return true;
+    }
+    if (!S.melds[p].length) return false;   // a simple-tile call only when the hand is already committed
+    var handAfter = S.hands[p].slice();
+    if (opt.type === 'chi') opt.seq.forEach(function (x) { MJ.removeOne(handAfter, x); });
+    else for (var i = 0; i < (opt.type === 'kan' ? 3 : 2); i++) MJ.removeOne(handAfter, t);
+    var meldsAfter = S.melds[p].concat([{ type: opt.type, t: t, seq: opt.seq }]);
+    return MJ.hasYaku(handAfter, meldsAfter, yakuCtx(S, p, false));
+  }
   function aiPick(S, entry) {
-    var r = S.rand;
     var ron = entry.opts.filter(function (o) { return o.type === 'ron'; })[0];
     if (ron) return ron;
     var pk = entry.opts.filter(function (o) { return o.type === 'pon' || o.type === 'kan'; })[0];
-    if (pk && r() < 0.15) return pk;   // bots call pon rarely: 60% made three melds in about 12 seconds and an early win
+    if (pk && botWantsCall(S, entry.player, pk)) return pk;
     var ch = entry.opts.filter(function (o) { return o.type === 'chi'; })[0];
-    if (ch && r() < 0.08) return ch;
+    if (ch && botWantsCall(S, entry.player, ch)) return ch;
     return null;
   }
 
