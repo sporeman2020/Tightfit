@@ -3275,9 +3275,9 @@ function playTileClick() {
     function drawHand() {                                // the second pass: your hand on top of the table, in its own strip and camera
       var now = performance.now(), dt = Math.min(0.05, (now - handLast) / 1000); handLast = now;
       if (!handTiles.length) return;
-      var hr = handRect(), n = handTiles.length, rowW = (n - 1) * HAND_STEP + HAND_W;
+      var hr = handRect(), n = handTiles.length, rowW = (Math.max(n, 7) - 1) * HAND_STEP + HAND_W;   // the camera never zooms in past a seven-tile hand: a hand of four or five used to zoom too far
       handCam.aspect = hr.w / hr.h; handCam.updateProjectionMatrix();
-      var dist = Math.max(2.6, rowW * 0.64);             // far enough to hold the whole row, as large as it will go
+      var dist = Math.max(2.6, rowW * 0.64);             // far enough to hold the whole row; the seven-tile floor above keeps small hands from zooming in
       handCam.position.set(0, dist * 0.36, dist * 0.92); handCam.lookAt(0, 0.04, 0);   // straight on, a little above: the tops show, and the tiles on each side show their inner sides (no slant)
       handTiles.forEach(function (o, i) {
         var d = i - handHover, up = i === handHover, shift = handHover < 0 || up ? 0 : (d < 0 ? -1 : 1) * (Math.abs(d) === 1 ? 0.07 : Math.abs(d) === 2 ? 0.028 : 0);
