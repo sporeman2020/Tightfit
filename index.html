@@ -3203,6 +3203,28 @@ function playTileClick() {
       var hit = arm.opts.filter(function (o) { return o.type === 'chi' ? o.seq.indexOf(t) >= 0 : t === S.last.t; });
       return hit[0] || null;
     }
+    // during a call, can this hand tile still be used? (a picked tile always counts; pon and kan need the called type, chi a sequence that can still be made)
+    function callUsable(t, picked) {
+      var arm = GM.callArm, S = GM.G;
+      if (!arm) return true;
+      if (picked) return true;
+      var picks = GM.chiPick || [];
+      if (arm.key !== 'chi') return !!(S && S.last && t === S.last.t) && picks.length < (arm.key === 'kan' ? 3 : 2);
+      return arm.opts.some(function (o) { return o.seq.filter(function (x) { return x === t; }).length > picks.filter(function (x) { return x === t; }).length; });
+    }
+    // greys a hand tile out (its colours drop to grey) or restores it; the original colours are kept on each material
+    function handDim(o, on) {
+      o.g.traverse(function (c) {
+        if (!c.material) return;
+        (Array.isArray(c.material) ? c.material : [c.material]).forEach(function (m) {
+          if (!m.color) return;
+          if (!m.userData.baseC) m.userData.baseC = m.color.clone();
+          var b = m.userData.baseC;
+          if (on) { var l = 0.299 * b.r + 0.587 * b.g + 0.114 * b.b; m.color.setRGB(l * 0.5, l * 0.5, l * 0.5); }
+          else m.color.copy(b);
+        });
+      });
+    }
     function handFromWorld(wp) {                         // where a table point shows on screen, then where that spot is on the hand plane
       var v = wp.clone().project(cam2), cw = rend.domElement.clientWidth, chh = rend.domElement.clientHeight, hr0 = handRect();
       var px = (v.x + 1) / 2 * cw, py = (1 - v.y) / 2 * chh;
@@ -3284,6 +3306,8 @@ function playTileClick() {
       handTiles.forEach(function (o, i) {
         var d = i - handHover, up = i === handHover, shift = handHover < 0 || up ? 0 : (d < 0 ? -1 : 1) * (Math.abs(d) === 1 ? 0.07 : Math.abs(d) === 2 ? 0.028 : 0);
         var tx = o.dragging ? o.dragX : (i - (n - 1) / 2) * HAND_STEP + shift, ty = o.dragging ? 0.1 : ((up || o.picked || (GM.callArm && callPick(o.tile))) ? 0.07 : 0), ts = up ? 1.2 : 1, k = Math.min(1, dt * 16);
+        var greyNow = !!GM.callArm && !callUsable(o.tile, o.picked);   // in a call, the tiles it cannot use are greyed out
+        if (greyNow !== !!o.greyed) { handDim(o, greyNow); o.greyed = greyNow; }
         o.x += (tx - o.x) * k; o.y += (ty - o.y) * k; o.s += (ts - o.s) * k;
         if (o.fromWorld && !o.from) o.from = handFromWorld(o.fromWorld) || { x: o.x, y: -0.6 };
         o.flip = Math.min(1, o.flip + dt / (o.from ? 0.7 : 0.55));   // a drawn tile turns over into place
