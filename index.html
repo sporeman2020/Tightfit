@@ -3183,8 +3183,30 @@ function playTileClick() {
       handOwnMats.forEach(function (m) { m.dispose(); }); handOwnMats = [];
       handTiles = [];
     }
+    // the win: every hand is laid face up on the table, each on its own seat's edge (the winner's hand includes the winning tile)
+    var REVEAL_AT = [[0, 3.1], [3.1, 0], [0, -3.1], [-3.1, 0]];   // seat 0 South, 1 East side, 2 North, 3 West
+    function revealHands(S) {
+      GM.revealed = true;
+      (GM.revealMeshes || []).forEach(function (m) { tableGroup.remove(m); });
+      GM.revealMeshes = [];
+      dealt.forEach(function (d) { d.m.visible = false; });   // the face-down tiles go; the open hands take their place
+      var r = S.result;
+      [0, 1, 2, 3].forEach(function (seat) {
+        var tiles = S.hands[seat].slice();
+        if (r.type === 'ron' && r.winner === seat && r.tile !== undefined && r.tile !== null) tiles.push(r.tile);
+        tiles.sort(function (a, b) { return a - b; });
+        var yaw = DISC[seat][2], at = REVEAL_AT[seat];
+        tiles.forEach(function (t, i) {
+          var m = gameTile(t), lx = (i - (tiles.length - 1) / 2) * 0.324;   // the same footprint as the discards, in a row
+          m.rotation.order = "YXZ"; m.rotation.set(-Math.PI / 2, yaw, 0);
+          m.position.set(at[0] + lx * Math.cos(yaw), 0.12, at[1] - lx * Math.sin(yaw));
+          tableGroup.add(m); GM.revealMeshes.push(m);
+        });
+      });
+    }
     function renderHandBar(S) {                          // (the name stays; the hand is no longer a row of buttons)
       if (handDragO) return;   // mid-drag: a redraw (a bot's discard showing) must not rebuild the row you are moving
+      if (GM.revealed) { handClear(); return; }   // the hands are open on the table after a win
       handBar.style.display = "none";
       if (!S || !S.hands || !S.hands[0]) { handClear(); return; }
       var hand = S.hands[0], n = hand.length, prev = GM.lastHandLen;
@@ -3915,7 +3937,8 @@ function playTileClick() {
       for (var dk = 0; dk < 7; dk++) deadJx.push(34 + 2 * (10 + dk), 34 + 2 * (10 + dk) + 1);   // the West wall (section 1), stacks 10 to 16: its right-hand end from the West player's view
       GM.deadJx = deadJx;
       GM.shown = [0, 0, 0, 0];
-      GM.flying = {};   // a new game: its throws fly in again   // bot tiles shown so far, per seat
+      GM.flying = {};   // a new game: its throws fly in again
+      GM.revealed = false; (GM.revealMeshes || []).forEach(function (m) { tableGroup.remove(m); }); GM.revealMeshes = [];   // bot tiles shown so far, per seat
       if (GM.showTimer) { clearTimeout(GM.showTimer); GM.showTimer = null; }
       GM.liveJx = [];
       for (var lj = 0; lj < 136; lj++) if (deadJx.indexOf(lj) < 0) GM.liveJx.push(lj);
@@ -4128,7 +4151,7 @@ function playTileClick() {
         var st = 5.0 + (d.order !== undefined ? d.order : d.k) * 0.035, p = ease((T - st) / 0.55);
         // the 14th tile is only dealt to the seat that is East (the arrow's pick); other seats keep 13
         var active = !d.extra || d.edge === ['S', 'E', 'N', 'W'][starter];
-        d.m.visible = T >= st && active && !d.discarded && (d.edge === 'S' || d.game || d.handShown !== false);
+        d.m.visible = T >= st && active && !d.discarded && !GM.revealed && (d.edge === 'S' || d.game || d.handShown !== false);
         if (T >= st && active) d.src.visible = false;   // the wall piece leaves the wall as its tile is dealt
         d.hov = ((d.edge === 'S' && d === hoverD) || d === hoverOpp) ? Math.min(1, d.hov + 0.2) : Math.max(0, d.hov - 0.2);
         if (d.edge !== 'S' && !d.game && p >= 1) {   // the other hands: the piece glides to where its tile now sits
@@ -4195,6 +4218,7 @@ function playTileClick() {
         b.c.style.left = ((v.x * 0.5 + 0.5) * ov.clientWidth) + "px";
         b.c.style.top = ((-v.y * 0.5 + 0.5) * ov.clientHeight) + "px";
       });
+      if (GM.G && GM.G.over && GM.G.result && GM.G.result.winner !== undefined && !GM.revealed) revealHands(GM.G);
       // a thrown tile arcs from its thrower's edge onto the grid (about 0.4 seconds)
       GM.discardMeshes.forEach(function (m) {
         var f = m.userData && m.userData.fly; if (!f) return;
