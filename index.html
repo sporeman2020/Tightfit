@@ -3276,7 +3276,13 @@ function playTileClick() {
       var o = hits[0].object; while (o && o.userData.handIdx === undefined) o = o.parent;
       return o ? o.userData.handIdx : -1;
     }
-    rend.domElement.addEventListener("pointermove", function (e) { if (e.pointerType === "mouse") { handHover = handPick(e); rend.domElement.style.cursor = handHover >= 0 ? "pointer" : ""; } });
+    rend.domElement.addEventListener("pointermove", function (e) {
+      if (e.pointerType !== "mouse") return;
+      handHover = handPick(e); rend.domElement.style.cursor = handHover >= 0 ? "pointer" : "";
+      // hovering a tile in your hand gives the same yellow backing to every tile of its type on the table
+      if (handHover >= 0 && handTiles[handHover]) { GM.handGlow = true; setLikeGlow(handTiles[handHover].tile); }
+      else if (GM.handGlow) { GM.handGlow = false; setLikeGlow(null); }
+    });
     rend.domElement.addEventListener("pointerleave", function () { handHover = -1; rend.domElement.style.cursor = ""; });
     // a discard is a press and a release on the same hand tile, both on the canvas (a click that starts elsewhere never discards)
     var handPress = -1, handPressO = null, handDownXY = [0, 0], handDragO = null;   // a press on a hand tile (and the tile itself); a drag of one tile along the row
@@ -3999,7 +4005,8 @@ function playTileClick() {
         var dh = ray.intersectObjects(GM.discardMeshes.filter(function (m) { return m.userData.type !== undefined; }), true);
         if (dh.length) { var dobj = dh[0].object; while (dobj && dobj.userData.type === undefined) dobj = dobj.parent; if (dobj) dType = dobj.userData.type; }
       }
-      setLikeGlow(dType);
+      // a discard under the pointer wins; otherwise a hand tile under the pointer keeps its type lit
+      setLikeGlow(dType !== null ? dType : (handHover >= 0 && handTiles[handHover] ? handTiles[handHover].tile : null));
     });
     // a yellow glow under every tile of one type on the table (the discards and called sets), while one of them is under the pointer
     function setLikeGlow(t) {
