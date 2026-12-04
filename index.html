@@ -3386,7 +3386,7 @@ function playTileClick() {
       // called sets are drawn on the table (below), not in a corner panel
       setBotFaces();      // the other players' rows follow their hand sizes
       refreshSeatNames(); // names above the winds follow who is in each seat
-      var wallEdge = ["S", "E", "N", "W"];
+      var wallEdge = ["N", "W", "S", "E"];   // the same order as the deal and the engine: the draw runs N, W, S, E; the dead wall is on W
       var consumed = (GM.liveJx ? GM.liveJx.length : 136) - S.wall.length;   // live-wall tiles drawn so far
       for (var jx = 0; jx < consumed; jx++) {
         var lj2 = GM.liveJx ? GM.liveJx[jx] : jx;
