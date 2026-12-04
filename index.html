@@ -3507,7 +3507,6 @@ function playTileClick() {
       callPanel.appendChild(panelButton("Riichi", "#c8452f", function () { GM.riichiMode = true; gameRender(); }, canRiichi));
       winPanel.appendChild(panelButton("Ron", "#c8452f", function () { actCall(has("ron")[0]); gameAfter(); }, canRon));
       winPanel.appendChild(panelButton("Tsumo", "#f2d200", function () { actTsumo(); gameAfter(); }, canTsumo));
-      if (callWait) winPanel.appendChild(panelButton("Pass", "#8a8a8a", function () { GM.callArm = null; GM.chiPick = []; actCall(null); gameAfter(); }, true));   // no call: the discard goes on
       callPanel.style.display = "grid"; winPanel.style.display = "flex";   // always there, lit only when the move is possible
       // closed kan (four in hand) and added kan (a fourth tile for your own Pon), both on your turn
       var quads = [], adds = [];
