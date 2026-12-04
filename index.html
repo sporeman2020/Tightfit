@@ -3097,8 +3097,37 @@ function playTileClick() {
     var THROW_FROM = [[0, 0.5, 5.6], [5.6, 0.5, 0.6], [0, 0.5, -5.6], [-5.6, 0.5, 0.6]];
     var DISC = [[-1.9, 1.9, 0], [1.9, 1.9, Math.PI / 2], [1.9, -1.9, Math.PI], [-1.9, -1.9, -Math.PI / 2]];   // grids by seat: South, East side, North, West
     var gameHud = document.createElement("div");
-    gameHud.style.cssText = "position:absolute;left:16px;top:16px;font:16px MGPixel, monospace;color:#fff;background:rgba(0,0,0,.45);padding:6px 10px;pointer-events:none;";
+    gameHud.style.cssText = "position:absolute;left:16px;top:16px;font:16px MGPixel, monospace;color:#fff;background:rgba(0,0,0,.45);padding:6px 10px;pointer-events:auto;";
     ov.appendChild(gameHud);
+    // debug menu: double-click the turn banner to open it (Restart, log the state, the wall counts)
+    var debugMenu = null;
+    gameHud.addEventListener("dblclick", function (e) { e.stopPropagation(); openDebugMenu(); });
+    function openDebugMenu() {
+      if (debugMenu) { debugMenu.remove(); debugMenu = null; return; }
+      var box = document.createElement("div");
+      box.style.cssText = "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7000;font:16px MGPixel, monospace;color:#fff;background:rgba(0,0,0,.92);border:2px solid #6b4628;padding:14px 16px;min-width:280px;pointer-events:auto;";
+      var title = document.createElement("div"); title.textContent = "Debug"; title.style.cssText = "margin-bottom:10px;color:#d9c3a0;"; box.appendChild(title);
+      var info = document.createElement("div"); info.style.cssText = "margin-bottom:10px;font-size:14px;line-height:1.5;"; box.appendChild(info);
+      function refresh() {
+        var S = GM.G;
+        info.textContent = S ? ("Live wall " + S.wall.length + " · dead " + (S.dead ? S.dead.length : 0) + " · turn " + S.turn + " · phase " + S.phase + " · discards " + S.discards.map(function (d) { return d.length; }).join("/")) : "No game yet";
+      }
+      refresh();
+      [["Restart game", function () { try { sessionStorage.setItem("tfDebugRestart", "1"); } catch (err) {} location.reload(); }],
+       ["Log game state", function () {
+          var S = GM.G;
+          console.log("mahjong state", S);
+          info.textContent += " (logged to the console)";
+        }],
+       ["Refresh counts", refresh],
+       ["Close", function () { debugMenu.remove(); debugMenu = null; }]].forEach(function (b) {
+        var btn = document.createElement("button"); btn.type = "button"; btn.textContent = b[0];
+        btn.style.cssText = "display:block;width:100%;margin:6px 0;font:16px MGPixel, monospace;color:#111;background:#c8452f;border:0;padding:8px 10px;cursor:pointer;";
+        btn.addEventListener("click", function (e) { e.stopPropagation(); b[1](); });
+        box.appendChild(btn);
+      });
+      ov.appendChild(box); debugMenu = box;
+    }
     // the call buttons sit at the bottom of the screen, just above your hand
     var callPanel = document.createElement("div");
     callPanel.style.cssText = "position:absolute;left:16px;bottom:16px;display:none;grid-template-columns:1fr 1fr;gap:10px;font:16px MGPixel, monospace;background:#4a2e1a;border:3px solid #2a1808;box-shadow:inset 0 0 0 2px #6b4628;padding:14px;";
@@ -3484,7 +3513,7 @@ function playTileClick() {
       adds.forEach(function (qt) { callPanel.appendChild(panelButton("Added Kan " + tileName(qt), "#3aa846", function () { actAddKan(qt); gameAfter(); })); });
       gameHud.textContent = S.over ? gameResultText(S, names) : (S.phase === "discard" && S.turn === 0 ? "Your turn: click a tile to discard" : (callWait ? "Call available: take it, or let it go" : "Waiting for " + names[S.turn]));
       if (GM.riichiMode && S.phase === "discard" && S.turn === 0) gameHud.textContent = "Riichi: click the tile to discard";
-      gameHud.style.pointerEvents = "none";
+      gameHud.style.pointerEvents = "auto";
       showLaggedDiscards(S);
     }
     // the draw: who was tenpai and the points each seat gains or loses
@@ -4198,6 +4227,9 @@ function playTileClick() {
   }
   document.addEventListener("input", mjTyped, true);
   document.addEventListener("compositionend", mjTyped, true);
+  // the debug menu's Restart reloads the page with this flag set; the table then opens by itself, against bots
+  window.__openMahjong = openMahjongTable;
+  try { if (sessionStorage.getItem("tfDebugRestart")) { sessionStorage.removeItem("tfDebugRestart"); window.mahjongRoom = 0; setTimeout(function () { openMahjongTable(); }, 500); } } catch (err) {}
   window.addEventListener("keydown", function (e) { if (open && e.key === "Escape") closeDlg(); });
 })();
 </script>
