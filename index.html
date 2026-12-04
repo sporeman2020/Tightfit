@@ -4587,9 +4587,9 @@ function playTileClick() {
     var ron = entry.opts.filter(function (o) { return o.type === 'ron'; })[0];
     if (ron) return ron;
     var pk = entry.opts.filter(function (o) { return o.type === 'pon' || o.type === 'kan'; })[0];
-    if (pk && r() < 0.6) return pk;
+    if (pk && r() < 0.15) return pk;   // bots call pon rarely: 60% made three melds in about 12 seconds and an early win
     var ch = entry.opts.filter(function (o) { return o.type === 'chi'; })[0];
-    if (ch && r() < 0.25) return ch;
+    if (ch && r() < 0.08) return ch;
     return null;
   }
 
