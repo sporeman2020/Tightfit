@@ -4900,4 +4900,35 @@ function playTileClick() {
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
+<script>
+// Background music: instrumentals in songs/, shuffled. Starts on the first click, tap or key (browsers block autoplay).
+// It stops for good when the Tightfit video window or the Spotify player is used.
+(function () {
+  var files = ["songs/1.mp3", "songs/2.mp3", "songs/3.mp3", "songs/4.mp3", "songs/5.mp3", "songs/6.mp3"];
+  var order = files.slice().sort(function () { return Math.random() - 0.5; }), idx = 0;
+  var audio = new Audio(); audio.preload = "auto"; audio.volume = 0.5;
+  var started = false, off = false;
+  function next() { if (off) return; audio.src = order[idx++ % order.length]; audio.play().catch(function () {}); }
+  function stop() { off = true; audio.pause(); audio.removeAttribute("src"); try { audio.load(); } catch (e) {} }
+  function inUse(t) { return t && t.closest && (t.closest(".video-win") || t.closest(".player")); }
+  audio.addEventListener("ended", next);
+  function begin(e) {
+    if (started || off) return;
+    if (inUse(e.target)) { off = true; return; }
+    started = true; next();
+  }
+  ["pointerdown", "keydown", "touchstart"].forEach(function (n) { document.addEventListener(n, begin, true); });
+  // clicks or touches on the video window or the Spotify window
+  ["pointerdown", "touchstart"].forEach(function (n) {
+    document.addEventListener(n, function (e) { if (inUse(e.target)) stop(); }, true);
+  });
+  // the Spotify embed is a cross-origin iframe: no events reach us, but the window loses focus to it
+  window.addEventListener("blur", function () {
+    setTimeout(function () {
+      var a = document.activeElement;
+      if (a && a.tagName === "IFRAME" && /spotify/i.test(a.src + a.title)) stop();
+    }, 0);
+  });
+})();
+</script>
 </body></html>
