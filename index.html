@@ -4811,10 +4811,15 @@ function playTileClick() {
   }
 
   // Human input: discard a tile, call (ron/pon/kan/chi) or pass, or tsumo.
+  // the tile a riichi hand must discard: the one it just drew (by type, so sorting or dragging the hand cannot change it)
+  function riichiTile(S, seat) {
+    var h = S.hands[seat], d = S.lastDraw[seat];
+    return d !== null && h.indexOf(d) >= 0 ? d : h[h.length - 1];
+  }
   function humanDiscard(S, t, seat) {
     if (seat === undefined) seat = S.humans[0];
     if (S.over || S.phase !== 'discard' || S.turn !== seat) return false;
-    if (S.riichi[seat] && t !== S.hands[seat][S.hands[seat].length - 1]) return false;   // in riichi you must discard the tile you drew
+    if (S.riichi[seat] && t !== riichiTile(S, seat)) return false;   // in riichi you must discard the tile you drew
     discard(S, seat, t);
     return true;
   }
@@ -4842,6 +4847,7 @@ function playTileClick() {
     if (!S.dead.length) return draw(S, seat);
     var t = S.dead.shift();
     S.hands[seat].push(t);
+    S.lastDraw[seat] = t;
     return t;
   }
   // a closed kan: all four tiles of one type from your own hand, on your turn; the tiles are shown to everyone
@@ -4851,7 +4857,8 @@ function playTileClick() {
     if (S.hands[seat].filter(function (x) { return x === t; }).length < 4) return false;
     for (var i = 0; i < 4; i++) MJ.removeOne(S.hands[seat], t);
     S.melds[seat].push({ type: 'ankan', t: t });
-    afterReplacement(S, seat);   // the replacement tile (winning on it is rinshan kaihou), then you discard again
+    if (drawDead(S, seat) === null) return true;   // the replacement tile from the dead wall: without it the hand stays a tile short for the rest of the game
+    afterReplacement(S, seat);   // winning on it is rinshan kaihou, then you discard again
     return true;
   }
   // added kan: a fourth tile of a Pon you already have, on your turn. Other players may win on that tile first (chankan).
@@ -4907,7 +4914,7 @@ function playTileClick() {
     var guard = 0;
     while (!S.over && S.phase === 'discard' && !isH(S, S.turn) && guard++ < 1000) {
       var seat = S.turn, tile;
-      if (S.riichi[seat]) tile = S.hands[seat][S.hands[seat].length - 1];   // in riichi the tile just drawn is the one discarded
+      if (S.riichi[seat]) tile = riichiTile(S, seat);   // in riichi the tile just drawn is the one discarded
       else {
         tile = MJ.aiDiscard(S.hands[seat]);
         if (canRiichi(S, seat, tile)) S.riichi[seat] = true;   // the AI declares riichi as soon as its discard leaves it waiting
