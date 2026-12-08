@@ -4924,7 +4924,31 @@ function playTileClick() {
     }
   }
 
-  root.MJG = { newGame: newGame, humanDiscard: humanDiscard, humanKan: humanKan, humanAddKan: humanAddKan, humanRiichi: humanRiichi, canRiichi: canRiichi, humanCall: humanCall, humanTsumo: humanTsumo, advance: advance };
+  // Count guard: between turns every seat holds 13 tiles (hand + 3 per meld), and the seat whose turn it is to discard holds 14.
+  // If a count is ever off once an action has finished, it is put right: a seat holding too many sets its extra tiles on its
+  // discard pile, and a seat holding too few draws from the wall (the player's own turn included).
+  function repairCounts(S) {
+    if (!S || S.over || !S.hands) return false;
+    var fixed = false;
+    for (var p = 0; p < 4; p++) {
+      var want = (S.phase === 'discard' && S.turn === p) ? 14 : 13;
+      var guard = 0;
+      while (S.hands[p].length + 3 * S.melds[p].length > want && guard++ < 6) {
+        var ex = S.lastDraw[p] !== null && S.hands[p].indexOf(S.lastDraw[p]) >= 0 ? S.lastDraw[p] : S.hands[p][S.hands[p].length - 1];
+        MJ.removeOne(S.hands[p], ex); S.discards[p].push(ex); fixed = true;
+        console.warn('MJG count guard: seat ' + p + ' held too many tiles; ' + ex + ' went to its discards');
+      }
+      while (S.hands[p].length + 3 * S.melds[p].length < want && guard++ < 12) {
+        if (!S.wall.length) break;
+        S.hands[p].push(S.wall.pop()); fixed = true;
+        console.warn('MJG count guard: seat ' + p + ' held too few tiles; drew one from the wall');
+      }
+      if (fixed && S.phase === 'discard' && S.turn === p && isH(S, p) && !S.canTsumo && MJ.canWin(S.hands[p], S.melds[p].length) && MJ.hasYaku(S.hands[p], S.melds[p], yakuCtx(S, p, true))) S.canTsumo = true;   // a tile the guard drew can complete the hand
+    }
+    return fixed;
+  }
+  function guarded(fn) { return function (S) { var r = fn.apply(null, arguments); try { repairCounts(S); } catch (e) { console.warn('MJG count guard failed', e); } return r; }; }
+  root.MJG = { newGame: function () { var S = newGame.apply(null, arguments); repairCounts(S); return S; }, humanDiscard: guarded(humanDiscard), humanKan: guarded(humanKan), humanAddKan: guarded(humanAddKan), humanRiichi: guarded(humanRiichi), canRiichi: canRiichi, humanCall: guarded(humanCall), humanTsumo: guarded(humanTsumo), advance: guarded(advance), repairCounts: repairCounts };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
