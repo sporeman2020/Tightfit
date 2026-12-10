@@ -763,6 +763,7 @@ Rack: middle</pre>` },
 
   // "+ Window" adds a random picture or GIF. Only PHOTO_CAP of these stay open; the oldest closes past that.
   const PHOTO_CAP = 70;
+  function deskCap() { return window.kcCap || PHOTO_CAP; }   // grows while the page is zoomed out
   let addedPhotos = [];
   // Recipe text window, counted toward the same cap.
   function spawnRecipeText() {
@@ -775,7 +776,7 @@ Rack: middle</pre>` },
       addedPhotos = addedPhotos.filter(e => e.win !== win);
     };
     addedPhotos.push({ win, close });
-    while (addedPhotos.length > PHOTO_CAP) addedPhotos[0].close();
+    while (addedPhotos.length > Math.max(PHOTO_CAP, deskCap())) addedPhotos[0].close();
   }
   // "+ Window" picks one of three kinds at random: a photo, a GIF, or a recipe text window.
   function spawnPhoto(noCap) {
@@ -820,7 +821,7 @@ Rack: middle</pre>` },
     win.querySelector(".btn-win").addEventListener("click", close);
     if (!noCap) {
       addedPhotos.push({ win, close });
-      while (addedPhotos.length > PHOTO_CAP) addedPhotos[0].close();
+      while (addedPhotos.length > Math.max(PHOTO_CAP, deskCap())) addedPhotos[0].close();
     }
   }
 
@@ -1074,7 +1075,9 @@ Rack: middle</pre>` },
       document.documentElement.style.setProperty("--kc-fix", k);
       jamWin.style.left = (274 + 280 * (k - 1)) + "px";    // keeps the jam window on the player's edge
       jamWin.style.bottom = (6 + 154 * k) + "px";
+      if (window.kcOnZoom) window.kcOnZoom(z);
     }
+    window.kcZoomNow = zoom;
     window.kcApplyZoom = apply;
     window.addEventListener("resize", apply); apply();
   })();
@@ -1504,11 +1507,11 @@ Rack: middle</pre>` },
     // Only adds recipe windows, up to 14; nothing is closed automatically.
     // New windows favour images: 3 in 4 are a photo or GIF, the rest a recipe.
     const total = desk.querySelectorAll(".win:not(.player):not(.jam-win)").length;
-    if (total < 70 && !window.tightfitSunriseOn) {
+    if (total < deskCap() && !window.tightfitSunriseOn) {
       if (Math.random() < 0.85 || count >= 6) spawnPhoto(true);
       else spawnMethod();
     }
-    setTimeout(randomMethodTick, 700 + Math.random() * 1500);
+    setTimeout(randomMethodTick, deskCap() > PHOTO_CAP ? 150 + Math.random() * 450 : 700 + Math.random() * 1500);
   }
   setTimeout(randomMethodTick, 1200);
   for (let i = 0; i < 9; i++) setTimeout(() => spawnPhoto(true), 500 + i * 300);          // a quick burst of windows so the desk is busy from the start
@@ -1559,6 +1562,160 @@ Rack: middle</pre>` },
   }
   // Three cursors, each entering at its own time.
   [5000, 8000, 11000].forEach(t => setTimeout(() => ghostPresses(makeGhost()), t));
+
+  // Zoomed out: the page has extra room. Cursors drag the images, GIFs, recipe windows and notes into it, and the usual caps are raised
+  // so it fills up. Zooming back in closes the extras again down to the usual amount. Tightfit is dragged out to the new scale.
+  (function () {
+    if (matchMedia("(pointer: coarse)").matches) return;
+    const NORMAL = PHOTO_CAP, MAXC = 240, WORKERS = 6;
+    const baseNotes = notes.length;
+    let zPrev = 1, queue = [], running = 0, hold = 0;
+    const capFor = zz => zz >= 0.999 ? NORMAL : Math.min(MAXC, Math.round(NORMAL / (zz * zz)));
+    const noteCapFor = zz => baseNotes + Math.round((capFor(zz) - NORMAL) / 5);
+    const deskH = () => window.innerHeight - 30;
+    const WIN_SEL = ".win:not(.out):not(.player):not(.jam-win):not(.browser-win):not(.crash-win)";
+    const winCount = () => desk.querySelectorAll(".win:not(.player):not(.jam-win)").length;
+    const noteEls = () => [...desk.querySelectorAll(".note")].filter(n => !n.classList.contains("credits-dialog"));
+    const items = () => [...desk.querySelectorAll(WIN_SEL), ...noteEls()].filter(e => !e.hidden && e.getClientRects().length);
+    const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+
+    // a random spot in the room, preferring the part outside the area that existed before (pw by ph), spread away from spots already picked
+    function pickSpot(el, pw, ph, taken) {
+      const w = el.offsetWidth || 240, h = el.offsetHeight || 220;
+      const maxX = Math.max(0, window.innerWidth - w), maxY = Math.max(0, deskH() - h);
+      let best = null, bestGap = -1;
+      for (let t = 0; t < 30; t++) {
+        const x = Math.random() * maxX, y = Math.random() * maxY;
+        if (pw && t < 20 && x + w / 2 < pw && y + h / 2 < ph) continue;
+        const cx = x + w / 2, cy = y + h / 2;
+        const gap = taken.reduce((m, q) => Math.min(m, Math.hypot(cx - q.x, cy - q.y)), 1e9);
+        if (gap > bestGap) { bestGap = gap; best = { x, y, cx, cy }; }
+      }
+      taken.push({ x: best.cx, y: best.cy });
+      return best;
+    }
+    function newGhost() {
+      const g = makeGhost();
+      const zz = Math.max(0.25, (window.kcZoomNow ? window.kcZoomNow() : 1));
+      g.style.zIndex = "3000"; g.style.scale = String(1 / zz); g.style.transformOrigin = "0 0";
+      const st = offPage();
+      g.style.transition = "none"; g.style.left = st.x + "px"; g.style.top = st.y + "px"; g.style.opacity = "1";
+      void g.offsetWidth;
+      return g;
+    }
+    const goto = (g, x, y, ms) => { g.style.transition = "left " + ms + "ms ease-in-out, top " + ms + "ms ease-in-out, transform 0.15s"; g.style.left = (x - 8) + "px"; g.style.top = (y - 2) + "px"; };
+    // one drag: the cursor goes to the window's title bar (or the note itself), grabs it and carries it to the spot
+    async function dragJob(g, job) {
+      const el = job.el; if (!el.isConnected) return;
+      const handle = el.querySelector(".titlebar"), r0 = (handle || el).getBoundingClientRect();
+      const gx = r0.left + Math.min(36, r0.width / 2), gy = r0.top + Math.min(10, r0.height / 2);
+      goto(g, gx, gy, 650); await wait(700);
+      if (!el.isConnected) return;
+      g.style.transform = "scale(0.85)"; await wait(120);
+      el.style.zIndex = ++topZ;
+      const dx = job.x - el.offsetLeft, dy = job.y - el.offsetTop;
+      el.style.transition = "left 0.9s ease-in-out, top 0.9s ease-in-out";
+      el.style.left = job.x + "px"; el.style.top = job.y + "px";
+      goto(g, gx + dx, gy + dy, 900); await wait(950);
+      g.style.transform = "scale(1)"; el.style.transition = "";
+    }
+    async function worker() {
+      running++;
+      const g = newGhost();
+      while (queue.length) { const job = queue.shift(); try { await dragJob(g, job); } catch (e) {} await wait(80); }
+      const out = offPage(); goto(g, out.x, out.y, 700); await wait(800); g.remove();
+      running--;
+    }
+    function pump() { for (let i = running; i < Math.min(WORKERS, Math.ceil(queue.length / 2)); i++) setTimeout(worker, i * 250); }
+
+    function makeNote(text) {
+      const n = document.createElement("div");
+      n.className = "note kc-extra"; n.contentEditable = "true";
+      n.style.left = "0px"; n.style.top = "0px"; n.style.transform = "rotate(" + (Math.random() * 6 - 3).toFixed(1) + "deg)";
+      n.textContent = text; desk.appendChild(n);
+      n.addEventListener("pointerdown", e => {
+        if (document.activeElement === n) return;
+        const sx = e.clientX - n.offsetLeft, sy = e.clientY - n.offsetTop;
+        const move = ev => { const q = keepOnScreen(n, ev.clientX - sx, ev.clientY - sy); n.style.left = q.x + "px"; n.style.top = q.y + "px"; };
+        const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+        window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+      });
+      return n;
+    }
+    // the room grew: move most of what is there out into the new part and add more, up to the raised caps
+    function grow(zOld, zNew) {
+      const pw = window.innerWidth * zNew / zOld, ph = window.innerHeight * zNew / zOld - 30;
+      const taken = [], jobs = [];
+      const cand = shuffle(items());
+      cand.slice(0, Math.ceil(cand.length * 0.7)).forEach(el => { const sp = pickSpot(el, pw, ph, taken); jobs.push({ el, x: sp.x, y: sp.y }); });
+      const fresh = [];
+      for (let n = capFor(zNew) - winCount(), guard = 0; n > 0 && guard < 400; guard++) {
+        const before = new Set(desk.children); spawnPhoto(true);
+        const made = [...desk.children].filter(c => !before.has(c) && c.classList.contains("win"));
+        made.forEach(el => fresh.push(el)); n -= made.length; if (!made.length) break;
+      }
+      for (let n = noteCapFor(zNew) - noteEls().length; n > 0; n--) fresh.push(makeNote(notes[Math.floor(Math.random() * notes.length)]));
+      fresh.forEach(el => {   // new ones appear inside the old area, then get carried out
+        el.style.left = Math.random() * Math.max(10, pw - (el.offsetWidth || 240)) + "px";
+        el.style.top = Math.random() * Math.max(10, ph - 120) + "px";
+        const sp = pickSpot(el, pw, ph, taken); jobs.push({ el, x: sp.x, y: sp.y });
+      });
+      queue.push(...shuffle(jobs)); pump();
+    }
+    // back in: close the extras (the ones that no longer fit on screen first) and keep the rest on screen
+    function shrink(zNew) {
+      queue.length = 0;
+      const W = window.innerWidth, H = deskH();
+      const offscreen = e => (e.offsetLeft + e.offsetWidth / 2 > W || e.offsetTop + e.offsetHeight / 2 > H) ? 1 : 0;
+      const closeEl = el => {
+        el.style.transition = "opacity 0.4s"; el.style.opacity = "0";
+        setTimeout(() => {
+          const b = el.querySelector('.btn-win[aria-label="Close"], [data-act="close"]');
+          if (b) b.click();
+          if (el.isConnected) el.remove();
+        }, 420);
+      };
+      const trim = (list, keep) => {
+        const extra = list.length - keep; if (extra <= 0) return;
+        const order = shuffle(list.slice()).sort((a, b) => offscreen(b) - offscreen(a));
+        order.slice(0, extra).forEach((el, i) => setTimeout(() => closeEl(el), i * 30));
+      };
+      const wins = [...desk.querySelectorAll(WIN_SEL)];
+      trim(wins, capFor(zNew) - (winCount() - wins.length));
+      trim(noteEls(), noteCapFor(zNew));
+      setTimeout(() => items().forEach(el => {
+        const q = keepOnScreen(el, el.offsetLeft, el.offsetTop);
+        if (Math.abs(q.x - el.offsetLeft) > 1 || Math.abs(q.y - el.offsetTop) > 1) { el.style.transition = "left 0.6s, top 0.6s"; el.style.left = q.x + "px"; el.style.top = q.y + "px"; setTimeout(() => { el.style.transition = ""; }, 700); }
+      }), 1400);
+    }
+    // Tightfit: a cursor takes hold of its right edge and drags it out to the page's new scale (70% of the width, no 1600px stop)
+    async function fitVideo(zNew) {
+      if (videoWin.hidden) return;
+      const r0 = videoWin.getBoundingClientRect();
+      const newW = zNew < 0.999 ? 0.7 * window.innerWidth : Math.min(1600, 0.7 * window.innerWidth);
+      if (Math.abs(newW - r0.width) < 8) { videoWin.style.width = zNew < 0.999 ? "70vw" : ""; return; }
+      const g = newGhost(), ex = r0.right - 2, ey = r0.top + r0.height / 2;
+      goto(g, ex, ey, 900); await wait(950);
+      g.style.transform = "scale(0.85)"; await wait(120);
+      videoWin.style.transition = "width 1.1s ease-in-out"; videoWin.style.width = newW + "px";
+      goto(g, ex + (newW - r0.width) / 2, ey, 1100); await wait(1150);
+      g.style.transform = "scale(1)"; videoWin.style.transition = "";
+      videoWin.style.width = zNew < 0.999 ? "70vw" : "";
+      const out = offPage(); goto(g, out.x, out.y, 700); await wait(800); g.remove();
+    }
+    function handle(zNew) {
+      if (Math.abs(zNew - zPrev) < 0.01) return;
+      const zOld = zPrev; zPrev = zNew;
+      window.kcCap = capFor(zNew);
+      fitVideo(zNew);   // first, so the drag is not starved by the window wave
+      setTimeout(() => { videoWin.style.transition = ""; if (!videoWin.hidden) videoWin.style.width = zNew < 0.999 ? "70vw" : ""; }, 7000);   // backstop: Tightfit always ends at the page's scale
+      if (zNew < zOld) grow(zOld, zNew); else shrink(zNew);
+    }
+    window.kcOnZoom = zz => { clearTimeout(hold); hold = setTimeout(() => handle(zz), 400); };
+    const z0 = window.kcZoomNow ? window.kcZoomNow() : 1;
+    if (z0 < 0.999) { zPrev = z0; window.kcCap = capFor(z0); }
+  })();
 
   // Pressing play: a cursor comes over, pauses the player, and a notice says the music isn't royalty free.
   function showRoyaltyNotice() {
