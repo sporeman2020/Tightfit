@@ -303,6 +303,21 @@
   .sp-play { width: 42px; height: 42px; border-radius: 50%; background: #ede1e3; color: #2a0808; border: 0; font-size: 16px; cursor: pointer; }
   .sp-icon { background: none; border: 0; color: #b3b3b3; font-size: 15px; cursor: pointer; padding: 0 2px; }
   .sp-order { display: none; }
+  .kc-toast { position: fixed; right: 16px; bottom: 44px; z-index: 2100; background: #d9c3a0; color: #2a0808; border: 2px solid #2a0808; box-shadow: 0 0 0 2px #ede1e3, 0 0 0 4px #2a0808; padding: 10px 14px; font: 14px 'MGPixel', 'MS Sans Serif', sans-serif; pointer-events: none; opacity: 0; max-width: calc(100vw - 40px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kc-toast.on { animation: kcToastFlash 3.6s steps(1, end) both; }
+  @keyframes kcToastFlash {
+    0% { opacity: 0; }
+    3% { opacity: 1; filter: brightness(1.7); }
+    8% { opacity: 0.35; filter: none; }
+    13% { opacity: 1; filter: brightness(1.3); }
+    20% { opacity: 1; filter: none; }
+    88% { opacity: 1; filter: none; }
+    91% { opacity: 0.3; }
+    94% { opacity: 1; filter: brightness(1.5); }
+    97% { opacity: 0.25; filter: none; }
+    100% { opacity: 0; }
+  }
+  .kc-skip { display: block; margin: 6px 0 0 auto; padding: 3px 10px; font: 12px/1.2 inherit; cursor: pointer; }
   .sp-list { margin-top: 8px; }
   .sp-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; color: #ffffff; font-size: 12px; border-radius: 4px; }
   .sp-row:hover { background: #2a2a2a; }
@@ -1002,7 +1017,7 @@ Rack: middle</pre>` },
         <div class="sp-cover-sub">Public Playlist · Bake Off Mix · Free Tier</div>
       </div>
       <div class="ad-break" id="adBreak" hidden>Ad break: this song is sponsored by butter. Skip in 5… 4…</div>
-      <iframe title="Spotify playlist" style="display:block;width:100%;border:0;border-radius:12px;" height="352" src="https://open.spotify.com/embed/playlist/7prvR4OKPOGTsTMISTXp51?utm_source=generator" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+      <div id="kcSpEmbed" style="height:352px"></div>
       <div class="sp-list" hidden>
         <div class="sp-row"><span class="sp-n">1</span><span class="sp-thumb" style="background:url(images/photos/photo-21.jpg) center / cover"></span><span class="sp-t"><b>Whisk and Wait</b><small>Bake Off Mix</small></span><span class="sp-d">3:57</span></div>
         <div class="sp-row"><span class="sp-n">2</span><span class="sp-thumb" style="background:url(images/photos/photo-22.jpg) center / cover"></span><span class="sp-t"><b>Sponge Interlude</b><small>Oven Choir</small></span><span class="sp-d">5:18</span></div>
@@ -1037,6 +1052,109 @@ Rack: middle</pre>` },
     playBtn.textContent = playing ? "❚❚" : "▶";
     playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
   });
+
+  // Real Spotify playlist: the embed is driven through Spotify's iFrame API so we can see which song starts.
+  // Each new song flashes a small ".mp3" name tag in the bottom-right corner (spaces become "-").
+  // On the free 30-second previews the song is skipped at a bar line near its quiet end (cut points measured from the clips),
+  // so it does not stop in the middle of a beat. Full-length playback (logged in) is never cut.
+  (function () {
+    var TRACKS=[
+      ["410rGaFDJPwjsr9m9RPCkz","All I Really Want Is You",21.25],
+      ["04H7h3KJAQp9JHCSPGlp9A","Come Back Down",11.59],
+      ["7HhriOYucy5cOgrUf8quom","Always The Same",19.72],
+      ["64ircYoqL31h8dhGPpiUYO","every day is a game",13.7],
+      ["0OblxGfTmtALWjImtm7DFd","Always Tomorrow",27.49],
+      ["7ng3kxT3YNzlR7qRUbkc66","be mine",18.42],
+      ["0SC0WzJk80snenOopsPzvM","Earthstar",20.86],
+      ["4WJPxTsvWIdRZ9vMtqk7fj","Nomad",22.32],
+      ["2XgKnKhbOOeA0WPFapu8ly","The Truth Is",28.24],
+      ["4GHjspOuNLfSUE0U0of2Hc","Butterknife",22.74],
+      ["3MklLppNRhuAupVGO3uNW2","Care",26.25],
+      ["4d5Rb3e5tEbD3wGdW108YF","Falling Apart",22.08],
+      ["03RNyN9nEwJRg69fDyyCRw","Close my eyes (feat. Salasa)",18.44],
+      ["411ec0z33ccJ4XyTW82Nqc","Nocturne",14.31],
+      ["4bcVM4N7MbcqR3Pw3B5RhS","Really Truly",27.41],
+      ["5x6bFcLpvd5DISdg6LqFXj","サイン",23.07],
+      ["3lGCoOvG6RShNrHax0zULi","Real Sugar",22.55],
+      ["57ufYKxB2dhcIsdSAJwIdy","Skylight",12.71],
+      ["1etY8R5Z0rXhBKlqkUkkwN","Crybaby",17.54],
+      ["7zkl2a0VtJoVJ7yCmnS95O","A Love That Fits",23.2],
+      ["7KLhYmgP2pX80c3HK2FGKU","クマが出るから",12.52],
+      ["79zGDuB16RwJPPI5Vegmqa","Lucky, Forever",12.82],
+      ["5fmqYggD4CZwAeUJVxoCuB","Darling",14.41],
+      ["5fRzAIk5uxdmykKxTZTsz8","You Never Let Go",28.17],
+      ["5Tt63qlnIHU7B3L1XwxXdQ","Baby Blue",17.14],
+      ["1gHh9cY5hNeJ45VpJtSDbf","Why Can't You Be Mine",15.33],
+      ["50ASFow3YrVJJpqdzaM1YD","Carried Away",14.33],
+      ["7dp8OfPiLTJ0hJODbRxuQT","Runner",21.58],
+      ["0n1CfnJxvLVSVK4zAbuviH","Chlorine",18.74],
+      ["2j32Q0EtMeEYhRfqVOlprO","It's Me & You",26.91],
+      ["06pGjykKy9y55C5o9Unk0p","special",19.76],
+      ["100hGJYbcT3bsuZnaGu7cI","Dream Free",20.02],
+      ["2mWfVxEo4xZYDaz0v7hYrN","Juna",28.05],
+      ["3lTrCTKTggljIq5WCNNp1T","Magician's Success",23.04],
+      ["2nBUosccBuqHQEsK0ewSQY","Tangerine Light",18.79],
+      ["3IXZYvceUIogSZZ6ArhZHm","Primrose Hill",18.95],
+      ["6tq1HL4sbwhWewXaaXdyIA","Alien",28.1],
+      ["7IEw63s69ccxaEZzUsX3Xj","New Media",25.11],
+      ["6vX00oaG3bMuNBKxapoPYO","Kollage",25.99],
+      ["6WhpeP75qaesHKHrA4ired","Paradise",10.06],
+      ["2MnzG8kwayb7cyuM0D48o8","What She Said",28.59],
+      ["5XL7vk1qo1oUfmjeqJR45I","オープニングテーマ",20.65],
+      ["53vBLnXiEDNYMe4nHE7w91","Bury Us Alive",27.42],
+      ["3Gdb4inHtK8UT1MyswIXla","Always a Relief",12.49],
+      ["0rMQBg3wDWZcKtjRnRxnmT","Tora Moyo",13.86],
+      ["69SHD0vus3nvZQRqot4Ad2","Moonlight",28.65],
+      ["0sywaBWSQvF78zfyW7OSBk","Never as Easy",28.66],
+      ["5AwBV0rOjL5axaKt4WzTcT","Changes",21.92],
+      ["51GUTnVaRIWt2TSsEVach7","Certain Feelings",10.94]
+    ];
+    var PLAYLIST = "7prvR4OKPOGTsTMISTXp51";
+    var byId = {}; TRACKS.forEach(function (t, i) { byId[t[0]] = i; });
+    var host = player.querySelector("#kcSpEmbed");
+    var ctrl = null, cur = -1, cutDone = false, toastTimer = 0;
+    var toast = document.createElement("div"); toast.className = "kc-toast"; document.body.appendChild(toast);
+    function fileName(t) { return String(t).trim().replace(/\s+/g, "-") + ".mp3"; }
+    function flash(i) {
+      if (i < 0) return;
+      toast.textContent = fileName(TRACKS[i][1]);
+      toast.classList.remove("on"); void toast.offsetWidth; toast.classList.add("on");   // restart the animation
+    }
+    function fallback() {
+      host.innerHTML = '<iframe title="Spotify playlist" style="display:block;width:100%;border:0;border-radius:12px;" height="352" src="https://open.spotify.com/embed/playlist/' + PLAYLIST + '?utm_source=generator" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>';
+    }
+    function started(i) { if (i < 0 || i === cur) return; cur = i; cutDone = false; flash(i); }
+    function skipNext() {
+      if (!ctrl || cur < 0) return;
+      var from = cur, n = (cur + 1) % TRACKS.length;
+      try { ctrl.seek(1e6); } catch (e) {}                 // run past the end: the playlist moves on by itself
+      setTimeout(function () {                              // if it did not, load the next song directly
+        if (cur !== from) return;
+        try { ctrl.loadUri("spotify:track:" + TRACKS[n][0]); ctrl.play(); } catch (e) {}
+        started(n);
+      }, 1800);
+    }
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "kc-skip"; btn.textContent = "Skip ⏭"; btn.setAttribute("aria-label", "Skip to the next song");
+    btn.addEventListener("click", skipNext);
+    host.parentNode.insertBefore(btn, host.nextSibling);
+    window.onSpotifyIframeApiReady = function (API) {
+      API.createController(host, { uri: "spotify:playlist:" + PLAYLIST, width: "100%", height: 352 }, function (c) {
+        ctrl = c;
+        c.addListener("playback_started", function (e) {
+          var u = e && e.data && e.data.playingURI; if (!u) return;
+          var i = byId[String(u).split(":").pop()]; if (i !== undefined) started(i);
+        });
+        c.addListener("playback_update", function (e) {
+          var d = e && e.data; if (!d || d.isPaused || cur < 0 || cutDone) return;
+          if (d.duration > 0 && d.duration <= 31000 && d.position >= TRACKS[cur][2] * 1000) { cutDone = true; skipNext(); }
+        });
+      });
+    };
+    var sc = document.createElement("script"); sc.src = "https://open.spotify.com/embed/iframe-api/v1"; sc.async = true;
+    sc.onerror = fallback; document.body.appendChild(sc);
+    setTimeout(function () { if (!ctrl && !host.querySelector("iframe")) fallback(); }, 8000);
+  })();
 
   // Fill the desk: several windows at load, plus any added later.
   // Recipe windows pop in one after another over the first couple of seconds.
