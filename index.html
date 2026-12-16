@@ -3059,7 +3059,7 @@ Rack: middle</pre>` },
     d.style.cssText = "position:fixed;left:50%;top:50%;width:320px;transform:translate(-50%,-50%);max-height:96vh;overflow:auto;z-index:4000;cursor:default;";
     d.innerHTML = '<div class="note-title"><span>Credits</span><span></span></div>' +
       '<div class="note-body" style="text-align:center;">' +
-      '<img src="images/soilguessr-logo.svg" alt="Soilguessr" style="display:block;width:100%;height:auto;margin:6px 0 12px;">' +
+      '<a href="https://soilguessr.com" target="_blank" rel="noopener" style="display:block;cursor:pointer;margin:6px 0 12px;"><img src="images/soilguessr-logo.svg" alt="Soilguessr" style="display:block;width:100%;height:auto;"></a>' +
       '<div>Sean Young</div>' +
       '<div style="font:16px MGPixel, monospace;margin-top:10px;color:#fff;text-shadow:-2px -2px 0 #000,0 -2px 0 #000,2px -2px 0 #000,-2px 0 0 #000,2px 0 0 #000,-2px 2px 0 #000,0 2px 0 #000,2px 2px 0 #000;">Smoovement</div>' +
       '<div style="font:2px MGPixel, monospace;opacity:.6;margin:6px 0;">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris. <span style="font:bold 4px MGPixel, monospace;opacity:1;">This is here for legal reasons</span> Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia.</div>' +
@@ -3515,8 +3515,8 @@ function playTileClick() {
     var handOwnMats = [];   // unlit materials made for the hand, disposed when the hand is redrawn                                // distance between tile centres (a tile is 0.324 wide)
     function handRect() {                                // the strip of the screen the hand is drawn in (CSS pixels, measured from the top-left)
       var W = rend.domElement.clientWidth, H = rend.domElement.clientHeight;
-      var hh = Math.round(Math.min(270, H * 0.32)), vw = Math.round(Math.min(W * 0.74, 1380));
-      // the strip sits just above the Sort button: its bottom edge is the button's bottom offset, its height, and a small gap
+      var hh = Math.round(Math.min(270, H * 0.32)), vw = Math.round(Math.min(W * 0.74, 1380));
+      // the strip sits just above the Sort button: its bottom edge is the button's bottom offset, its height, and a small gap
       var sortH = (typeof sortBtn !== 'undefined' && sortBtn) ? sortBtn.offsetHeight : 46, bottom = 16 + sortH + 8;
       return { x: Math.round((W - vw) / 2), w: vw, h: hh, bottom: bottom, top: H - bottom - hh, W: W, H: H };
     }
