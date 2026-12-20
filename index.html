@@ -3323,6 +3323,7 @@ function playTileClick() {
         var m = makePiece(); m.scale.set(Math.max(Math.abs(dx), Math.abs(dz)) * 0.9 / 0.5 * 0.8, 0.765 * 0.8, 0.765 * 0.8);
         m.rotation.order = "YXZ"; m.rotation.x = -Math.PI / 2; m.rotation.y = yaw; m.userData.side = (yaw === Math.PI / 2) ? 'west' : 'other'; m.userData.idx = i; m.userData.layer = k; m.userData.edge = edge;
         m.position.set(x0 + dx * i * 0.72, 0.14 + k * 0.208, z0 + dz * i * 0.72);   // stacks touch along their length (0.36 apart); layers touch face to face (0.208 = the tile's real thickness)
+        m.userData.home = { p: m.position.clone(), r: m.rotation.clone() };   // where the piece goes back to for the next hand
         tableGroup.add(m);
       }
     }    // hand tiles are dealt: each one starts at the table centre and slides to its place (see frame)
@@ -3360,9 +3361,12 @@ function playTileClick() {
     wallStack(-3.06, -3.094, 0, 0.5, 17, Math.PI / 2, undefined, 'W');
     wallStack(3.06, 3.094, 0, -0.5, 17, -Math.PI / 2, undefined, 'E');
 
-    // each player's 13 tiles, centred in front of their wall
-    wall(-2.106, -5.2, 0.45, 0, 14, Math.PI, undefined, 'N'); wall(-2.106, 5.2, 0.45, 0, 14, 0, undefined, 'S');   // your row: white faces toward you
-    wall(-5.2, 2.106, 0, -0.45, 14, -Math.PI / 2, undefined, 'W'); wall(5.2, -2.106, 0, 0.45, 14, Math.PI / 2, undefined, 'E');   // the side rows sit on the table, in a square with the north and south rows
+    // each player's 13 tiles, centred in front of their wall (built again for every hand)
+    function buildHandRows() {
+      wall(-2.106, -5.2, 0.45, 0, 14, Math.PI, undefined, 'N'); wall(-2.106, 5.2, 0.45, 0, 14, 0, undefined, 'S');   // your row: white faces toward you
+      wall(-5.2, 2.106, 0, -0.45, 14, -Math.PI / 2, undefined, 'W'); wall(5.2, -2.106, 0, 0.45, 14, Math.PI / 2, undefined, 'E');   // the side rows sit on the table, in a square with the north and south rows
+    }
+    buildHandRows();
     // the people at the table: person 2 opposite, person 3 on the left, person 3 flipped on the right
     var SIL = { p2: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAH4AAADRCAYAAAAKaQazAAAN4klEQVR4nO2dMUzbzhfHL1EnGAoDQonCYCTYqURYCBIduoH6Y8BMDB1QB5Y/BKlq1Q79CakShN+SCakMTHUl+NEywUAlzAKV2oUpSGQoCkIdAsO/a/56+XORY2zHTuLcPd/7SCcgJPHZ33vv7t47+2KVSoU1y+3tbdOf7enpCfW41u+/uLhg+/v7b/f29t5fXV2xYrHINE1j6XT6Lp1O56D09/f/6evr86yXzOcb9LixqAhv/z54z+Hh4WQ+nz8yTdP3d2uaxlKpFBsbG9tfWFiYHhoa8jyuX0j4Nl8I/j3w2u/fv9nPnz8nd3d3/zUM4zFrA5qmsYODgxg0gCgJ/4ghBk4KLsrq6urXnZ2dKXDh7aZYLLLh4eFKoVBoWXyZiDPEop+cnHQ9efKksr6+HoroVkD8z58/T7ZiuTIRxyx6JpP5b9iCW9F1/WhjY+NtFMRHKTxYHogu4tjLy8vvoyA+OuHhooPliazD8vLye+xuH5XwKysrX+GiMwnQdf0Is/hxTKLDII5JhK7rRzDWwCh+HIt7l010Dow1YIqHTXzphYdwqyzu3Y3z8/Muhgzphd/c3PzKJKdUKo0xZEgv/OnpqZQuHjvSCx8kwSKKq6srho1HsiYe4Luhf8dAKpWq/sSU0pXa4m9ublAMmq6ursYZMqQWHuOgCQtSC4/RkrAgtfDX19ejousQVaQWnggPEl5Rz0TCKwoJrygkvKJILfzo6Og/ousQVaQWfmRk5JvoOkQVaYWHGDPc0oSBX79+TTBkSCs8T05kMhkmO2dnZ4+x3WghtfBAMpm8Y5JTLBbZ9PR08zchCuCRbPd02RkYGDhmjE1hWDdw63E9ZLvO0lt8IpH4zpDQg2jBpfTCp1KpE9F1iCLSC59MJk8ZAjRNY5iQXnh4UgVDtPwKC9ILb30ihcyMjY3tM0RILzwWN5pANAhFIzwGN5pCNghFITyGIE4SySAUlfD3QRyp6UcyCEUlvOzpWU3TqoNQTPF6FMLPzs5KnZ5dXFx8x5CBQnjAMIynTFJrf/Hixd8MGWiEB6uXUfzt7e1u/rw9TKARnotvmmY3k4RsNrs/Pj7+B5voQKxcLjf9YRGpRjgmPBpF9FMyNE1jl5eXMb/vp7tl28DS0pLwPvXDhw/SdTuRdfVWy8nlckJH0klkARv0wlutXmQMv4T8Fm60wvMRtahjXyG/hRu18DCiFnXss7OzZYYY1MKLnEYZbdoIQRSohRfNyckJimf0RE542IpEJK9fvxby6HSmuvCw/4zotfQbGxsMI6iFl+HBgsvLy+DyGTZQC399fS1sPZ6maaxcLscMw2Dz8/OUpOkw3yBerut6R5dmZTIZ9uPHjxjkDWZnZyEfz16+fMkwgdbiwb0mEonq758+ferplPiZTIYdHx9XRecsLS3BvJ5NTOC5Wxqd8Dz3nc/nYQFE7XUQH9KkYR5b1/U7EN3pf+l0+tY0zdu5uTkcOVrYYrTZAindZksrx9V1vTqittaB/y+bzcLz7SvtLtls9qvbecNrmUym9l743TTNLuv7ZbvO6Cx+ZWUFVt1CuLZuQMV/X1tbm2635Wez2X34XutxvIBGCVuWgPXLumcNKuHhIq6vr3clEgnHiFkY4udyuXd+RHeaWkJYlzcA2R7BjkZ4uOjz8/MlyIienZ2VvN7XLvFzudy7Ros+/Ky3gwYAW5RyD8AkAI3w8KiRYrEIiZHHjRIk7RDfMIyn7V7pwz3A4OBgBZaPiUwyxbHsOWffogRcp58dIZoR3zTN7iBr+SFnEGSPW3gvrBns7e2tegHYuJB1GOmFh4vitOecnzi9VXy/83zTNLuD5vlb2UkDvABsXBiLxSrQwKEr6IQnkFp4uAhu+8ju7u7+6+c7+EX0E+QpFAqxZhZ3tGtRBjRw6ArAE0xMTFS7A+7ZrKUdxGBO1yxhLhkG0efn5123CecRNL914McDy2Iuojd6CIPTseB7QaQwd8uCvEA6nb6bmZn569mzZ9+s187Ppk4oLB5cO1zIRnvDw4Vu1M/b8ZpS/Wwixct3ygp7izS4DrxLsHoDHiNoyhvIEFGCv3O53FtN0wJF03h0zM+x4Gej7zcMYzLI+fIoYhiRQr8FzgmiinAtrNe1UeROiPD884VCoaUQKw+j+jmeruu3QRpTpcH5wt+Qks1ms3XhWtEFztPrHDouvPUzUDG/QjRq7Y3qAf8HbxLge7t4HsDtfHmjBWu/vwVNuOBODUCoxdutO6g792uhHqKDML6Fz2QyXTBwBGv2Et6aKBItsse5VDoqvPX/0G+G6QqhZbv1vyAejIiz2ezbIBeqXC5XZw3QaOznyxsT/x80PNECexXwdo7Ch5HyA+tuZrDWiru3Fz7S5lbZqGvRNK0C9baKDOJDH27/XrB2/jc0bNHi+rk+du3aKjy0fhEDHftoHAQES7e6a3jNj+hl20wAhIfCXwfRrQ0krPx/O4v93FoS3moZnbJuN9F0XZ+01scuOi9uVm+6jBP458Ctg+BOfX87BqmdMgzruT0KGkzgQQIItOTz+SMZ9ndPp9PVNXiwOGN6ehruXa8ugnR4X84wjPcud74+SMrwqBisqeNLqOEY9t0pmOTc3+BZf35BLRxajyjrditgsWCJbqNxP9ZZcHCHfsYzsl0LvwNg36Lf929SujUeyHGbf/PiNf7IWEb0fsX3GjfIPsDzLbpM0Smn4mfq2UxfWG4wmBV93n6LVUsovpI0q6urDxZCyEajNW3n5+cNc+avXr06gn7db7ID01Mx7DeYxv1kn5wWQsjG5uYmTKtc+fLlyyc/WbDV1VXP78H6VAz7YpF4qxdUFk5PTz0b587Ojq/Gu76+PuXX6jE9FcPuneKNVo9isHZrft6NIGvitra2IMTbkFKpJP1UjvP9+/f/+Lb4w8NDofefB2V/f99RsKBLmvP5/Hs/Vi/7uMdrG1RP4f2ua5MFEKzZ/t3uHbA1+qDeyVV4aPEYolJ2wZzcfaP+322EzzyQ7c6YRtjv9HEUHlxc0LXismAfjEIDbsYlF4vFahfh5u5FP4almfOpW5jpFvDAFJywR6mswZZWzkO/D3Xa1x9gycrZi/Vc4lGYqnj1z62ch2EYj91cOsY9463nEjnh7YPSVs9j0yWOgWkq5wjmrJNX4S65HTmGsiXObcn5Cz/HoMW6+tbV4jEO7Kxwd9+OufaWLaADcX+M18cavYtHYariBCwSaXd8oOd+hI8pOeNGPApTFSfA0tv1IKLi/dTOLfyJBWtSyVF4rCcW5hOm8/l8qZWAkGzEozJV6UQjur0PgGCK0Vu5vr4e9RQe/VQlJLa2toQ+vqRVrAb9YJVtsyFOFdjb2xO65Vmr1Bk01gWEVFhL99LF2/k8FwJPhi4epVAt4Y016ETCK0ocBnO8ANgWXxDB4Do/sHiMMWgi+Pr6uH0NPRFt+OA9HrUYPeGPONY7Q4jm4JnFuFssl4gm3LjrhI9C1onwhhu33dU3+BiBHZ6oifvdZYGIFjWLx3oDBdFchq4mPCVn1IB35zXho7CAkPBPPGrr7IiAwtM6OzXg47ia8JSVUweYwdX2pHHbq4WIHrDvvXR70hCdoSo8pWPVAmI2VeEpHaseVeFpKqcWEKyrCk9TOfWoCk+3TKkFRGlpVK8oVeEpD6/eKhyyeEUh4RVdfkXCKwoJryAwfSfhFYWEV/luWUI9yOIVJe53qy0ighafSqVE14PoMOTqFYWEVxQSXmXhk8nkneiKEJ2FLF5RSHgFKZVK/xd+YGDgWHRliM6RTCbJ4pW2eEJRi08kEt9FV4boHGTxqlt8KpU6EV0ZQkwA57TDxyVkEL6/v/+P6IoQAoQfGhrq8GEJ0dB0TkEgYEfCK0pNeE3TxNaEECM8Lb9SVHjKySsqPGXo1AFC9DXhKV6vbh9PYVtF+3gK26ooPIVt1YICOIpCd8sqCIznahbf19dH0TtFgPFcVXi6R14tYDxXt6kwhW3VALw7De4UA5JxYOR1wlO8Pvpwr14nPMXrow837jrhKV4ffdLpdA5+Uh+vGDwnUyc8JWqiz8jIyDf4aR/cUaJGgancA+EpURNt+LpKCNjVhIc/eGsgokk6nb7jzzWss3h62GG0sU7XaVSvEKOjo//U/oC9Za1F0zTYY5YKi941KBQKNZ0fWDwlaqKL9R7JB8JTvD6aZDKZur8fCE/x+mjy/Pnzd57CU7w+mkxNTf1t/dupj6f19REM3NifgeDUx1PYNoKBG/trD4SnsG30mJmZ+cv+WgzmdFYgdNvb21v/IoGacrkcs0dlKXIXcXRdr8Xn67BH7ih6xyJVTNPsctI47ncwQOAczY+Pjzs+ys5ReAriRIPFxcW6oE0dTm7AMIxJ0S6KCmvpGkCyrVwuO+pbHdC7/oMuPurGB8brpi2UGLQKOzAKnJubuzUM43G4zogIKyFzfHwc87ov0nU6t7i4mAylVkTofPz4sSq6F47CQyuB0SDMAUOpGREauVzunZ9nEzu6eu7uLy4u2PDwcLXDJ3BM3y4vL+usPbCrhw9Ay8lms/sh1JEIgYODg4Yu3nfI9s2bN9Mt14gIHTDQII+f9xQerB5cPvQb7agcEZ6LX1tbC2Sgrn28FRB/cHCwUiwWW6kfERKmaXa7hWYD9/F2tre3u1uoGyEgHu+FL+Fpehc9fLl6gKZ38lIoFGJuA7uWXT2f3hmG8bT5KhKyEGgFDog/Ozv7jeb2cnFzc9MV9DNNLb1aWFiguT2Th1KpNBb0M/8DYwgyXlrkqbwAAAAASUVORK5CYII=", p3: "data:image/png;base64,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", p3f: "data:image/png;base64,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" };
     // each other player is a flat figure, set below the table line and turned toward their own part of the table
@@ -3422,12 +3426,40 @@ function playTileClick() {
       order.slice(0, 7).forEach(function (o, k) {
         stacks[o.idx].forEach(function (c) {
           c.position.x += 0.18 * L[0]; c.position.z += 0.18 * L[1];   // the dead wall sits half a tile away from the rest
-          if (k === 3 && c.userData.layer === 1) c.rotation.x += Math.PI;   // middle of the seven: the kan dora, top tile flipped face up
         });
       });
+      // order runs from the wall's end (stack 16) to the break (stack 10). The two stacks at the break hold the kan replacement
+      // tiles; the third from the break (stack 12) shows the dora indicator, face up; each kan turns over the next one (13 to 16).
+      GM.doraPieces = [4, 3, 2, 1, 0].map(function (k) { return (stacks[order[k].idx] || []).filter(function (c) { return c.userData.layer === 1; })[0] || null; });
+      GM.doraFlipped = 0;
+      flipDora(1);
       // the 8th stack from that end: only its top tile is turned sideways
       (stacks[order[7].idx] || []).forEach(function (c) { if (c.userData.layer === 1) c.rotation.y += Math.PI / 2; });
     }
+    // turns the first n dora indicators face up (the first at the deal, one more for each kan)
+    function flipDora(n) {
+      var list = GM.doraPieces || [];
+      for (var i = GM.doraFlipped || 0; i < n && i < list.length; i++) if (list[i]) list[i].rotation.x += Math.PI;
+      GM.doraFlipped = Math.max(GM.doraFlipped || 0, Math.min(n, list.length));
+    }
+    // gives a wall piece a new face type (a new shuffle, or the host's tile on a joining player's table)
+    function retypePiece(c, t) {
+      if (!c || c.userData.type === t) return;
+      c.userData.type = t;
+      setBackType(c, t);
+    }
+    // the live wall in draw order: from the break (West stack 9) clockwise round the table (West 9 to 0, North 16 to 0,
+    // East 16 to 0, South 16 to 0), each stack's top tile then its bottom one. The last tile drawn sits beside the dead wall.
+    // A tile's place is wall*34 + stack*2 (+1 for the bottom tile), walls in the order N, W, S, E.
+    var DEAD_JX = [];
+    for (var dk0 = 0; dk0 < 7; dk0++) DEAD_JX.push(34 + 2 * (10 + dk0), 34 + 2 * (10 + dk0) + 1);   // West stacks 10 to 16: the break end first
+    function drawOrderJx() {
+      var out = [];
+      function run(w, from, to) { for (var k = from; k >= to; k--) out.push(34 * w + 2 * k, 34 * w + 2 * k + 1); }
+      run(1, 9, 0); run(0, 16, 0); run(3, 16, 0); run(2, 16, 0);
+      return out;
+    }
+    function jxPiece(jx) { return findSrc(["N", "W", "S", "E"][Math.floor(jx / 34)], Math.floor((jx % 34) / 2), (jx % 34) % 2 === 0 ? 1 : 0); }
     var pointerLow = false, zoomLerp = 0, pointerHigh = false, topLerp = 0, pointerLeft = false, pointerRight = false;
     var pointerOn = false, pointerNX = 0, pointerNY = 0, idleLerp = 1;   // pointer on the page: -1 to 1 across and down the screen; idleLerp eases the idle view in
     function onMove(e) { pointerOn = true; pointerNX = e.clientX / window.innerWidth * 2 - 1; pointerNY = e.clientY / window.innerHeight * 2 - 1; pointerLow = e.clientY > window.innerHeight * 0.75; pointerHigh = e.clientY < window.innerHeight * 0.25; pointerLeft = e.clientX < window.innerWidth * 0.15; pointerRight = e.clientX > window.innerWidth * 0.85; }
@@ -3435,11 +3467,40 @@ function playTileClick() {
     // ---- the rules engine runs the turns; the table shows its hands and discards ----
     var GM = { G: null, started: false, handMeshes: [], discardMeshes: [] };
     window.__mjState = function () { return GM.G; };   // read-only test hook: the live engine state (no behaviour change)
+    // three.js keeps a mesh's geometry and materials on the GPU until they are disposed, so every tile the table takes away
+    // goes through here (geometries and materials marked shared stay, for the other tiles using them)
+    function disposeMesh(m) {
+      if (!m) return;
+      if (m.parent) m.parent.remove(m);
+      m.traverse(function (o) {
+        if (o.geometry && !(o.geometry.userData && o.geometry.userData.shared)) o.geometry.dispose();
+        (Array.isArray(o.material) ? o.material : o.material ? [o.material] : []).forEach(function (mt) { if (!(mt.userData && mt.userData.shared)) mt.dispose(); });
+      });
+    }
+    function disposeAll(list) { (list || []).forEach(disposeMesh); }
+    // one geometry per tile type for each face, shared by every tile that shows that type
+    var sharedGeo = { gameBack: null, gameFront: [], wallBack: [] };
+    function shareGeo(g) { g.userData.shared = true; return g; }
+    function gameBackGeo() { return sharedGeo.gameBack || (sharedGeo.gameBack = shareGeo(new THREE.ExtrudeGeometry(pieceRound(0.5, 0.7, 0.06), { depth: 0.34 * 2 / 3, bevelEnabled: false, curveSegments: 3 }))); }
+    function gameFrontGeo(t) {
+      if (!sharedGeo.gameFront[t]) { var g = new THREE.ExtrudeGeometry(pieceRound(0.5, 0.7, 0.06), { depth: 0.34 / 3, bevelEnabled: false, curveSegments: 3 }); typeUVFront(g, t); sharedGeo.gameFront[t] = shareGeo(g); }
+      return sharedGeo.gameFront[t];
+    }
+    function wallBackGeo(t) {   // the white side of a wall or hand-row piece, its type mirrored so it reads from the table side
+      if (!sharedGeo.wallBack[t]) { var g = new THREE.ExtrudeGeometry(pieceRound(0.5, 0.7, 0.06), { depth: 0.34 / 3, bevelEnabled: false, curveSegments: 3 }); typeUV(g, t); sharedGeo.wallBack[t] = shareGeo(g); }
+      return sharedGeo.wallBack[t];
+    }
+    function setBackType(c, t) {   // shows type t on a piece's white side
+      var back = c.children[1];
+      if (back.geometry && !(back.geometry.userData && back.geometry.userData.shared)) back.geometry.dispose();
+      back.geometry = wallBackGeo(t); back.material = [typeMats[t], pieceWhite];
+    }
+    typeMats.forEach(function (m) { m.userData.shared = true; }); pieceWhite.userData.shared = true;
     // where a throw starts: each seat's own edge of the table, so the newest discard flies in from that player's side
     var THROW_FROM = [[0, 0.5, 5.6], [5.6, 0.5, 0.6], [0, 0.5, -5.6], [-5.6, 0.5, 0.6]];
     var DISC = [[-1.9, 1.9, 0], [1.9, 1.9, Math.PI / 2], [1.9, -1.9, Math.PI], [-1.9, -1.9, -Math.PI / 2]];   // grids by seat: South, East side, North, West
     var gameHud = document.createElement("div");
-    gameHud.style.cssText = "position:absolute;left:16px;top:16px;font:16px MGPixel, monospace;color:#fff;background:rgba(0,0,0,.45);padding:6px 10px;pointer-events:auto;";
+    gameHud.style.cssText = "position:absolute;left:16px;top:16px;font:16px MGPixel, monospace;line-height:1.45;color:#fff;background:rgba(0,0,0,.45);padding:6px 10px;pointer-events:auto;white-space:pre-line;max-width:calc(100% - 330px);";
     ov.appendChild(gameHud);
     // debug menu: double-click the turn banner to open it (Restart, log the state, the wall counts)
     var debugMenu = null;
@@ -3462,6 +3523,12 @@ function playTileClick() {
           info.textContent += " (logged to the console)";
         }],
        ["Refresh counts", refresh],
+       ["Bot plays my seat: " + (GM.autoSelf ? "on" : "off"), function () {
+          GM.autoSelf = !GM.autoSelf;
+          if (GM.autoTimer && !GM.autoSelf) { clearTimeout(GM.autoTimer); GM.autoTimer = null; }
+          debugMenu.remove(); debugMenu = null; openDebugMenu();
+          if (GM.G) gameRender();
+        }],
        ["Close", function () { debugMenu.remove(); debugMenu = null; }]].forEach(function (b) {
         var btn = document.createElement("button"); btn.type = "button"; btn.textContent = b[0];
         btn.style.cssText = "display:block;width:100%;margin:6px 0;font:16px MGPixel, monospace;color:#111;background:#c8452f;border:0;padding:8px 10px;cursor:pointer;";
@@ -3521,19 +3588,31 @@ function playTileClick() {
       return { x: Math.round((W - vw) / 2), w: vw, h: hh, bottom: bottom, top: H - bottom - hh, W: W, H: H };
     }
     function handClear() {
-      handTiles.forEach(function (t) { handScene.remove(t.g); t.g.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); });
+      handTiles.forEach(function (t) { handScene.remove(t.g); t.g.traverse(function (o) { if (o.geometry && !(o.geometry.userData && o.geometry.userData.shared)) o.geometry.dispose(); }); });
       handOwnMats.forEach(function (m) { m.dispose(); }); handOwnMats = [];
       handTiles = [];
     }
-    // the win: every hand is laid face up on the table, each on its own seat's edge (the winner's hand includes the winning tile)
-    var REVEAL_AT = [[0, 3.1], [3.1, 0], [0, -3.1], [-3.1, 0]];   // seat 0 South, 1 East side, 2 North, 3 West
+    // the end of a hand: the hands are laid face up on the table, each on its own seat's edge where its wall stood (the
+    // winner's hand includes the winning tile; at a draw only the tenpai hands are shown). What is left of the wall gives way,
+    // the dora indicators stay up, and after a riichi win the ura dora indicators under them are turned up beside them.
+    var REVEAL_AT = [[0, 3.1], [3.1, 0], [0, -3.1], [-3.1, -1.0]];   // seat 0 South, 1 East side, 2 North, 3 West (moved along, clear of the dead wall)
     function revealHands(S) {
       GM.revealed = true;
-      (GM.revealMeshes || []).forEach(function (m) { tableGroup.remove(m); });
+      disposeAll(GM.revealMeshes);
       GM.revealMeshes = [];
-      dealt.forEach(function (d) { d.m.visible = false; });   // the face-down tiles go; the open hands take their place
-      var r = S.result;
+      var r = S.result, show = r.type === 'exhausted' ? (r.tenpai || []).concat([0]) : [0, 1, 2, 3];   // your own hand always stays in view
+      GM.revealSeats = {}; ['S', 'E', 'N', 'W'].forEach(function (e, s) { if (show.indexOf(s) >= 0 || s === 0) GM.revealSeats[e] = true; });
+      dealt.forEach(function (d) { if (GM.revealSeats[d.edge]) d.m.visible = false; });   // the face-down tiles go; the open hands take their place
+      var keep = (GM.doraPieces || []).slice(0, GM.doraFlipped || 0);
+      tableGroup.children.forEach(function (c) { if (c.userData.home && keep.indexOf(c) < 0) c.visible = false; });
+      (r.uraInd || []).forEach(function (t, i) {
+        var top = keep[i], under = top && findSrc(top.userData.edge, top.userData.idx, 0);
+        if (!under) return;
+        retypePiece(under, t);
+        under.visible = true; under.rotation.x += Math.PI; under.position.x += 0.46;   // face up, one tile in from the West wall
+      });
       [0, 1, 2, 3].forEach(function (seat) {
+        if (show.indexOf(seat) < 0) return;
         var tiles = S.hands[seat].slice();
         if (r.type === 'ron' && r.winner === seat && r.tile !== undefined && r.tile !== null) tiles.push(r.tile);
         tiles.sort(function (a, b) { return a - b; });
@@ -3716,7 +3795,7 @@ function playTileClick() {
       handTiles.forEach(function (o, i) {
         var d = i - handHover, up = i === handHover, shift = handHover < 0 || up ? 0 : (d < 0 ? -1 : 1) * (Math.abs(d) === 1 ? 0.07 : Math.abs(d) === 2 ? 0.028 : 0);
         var tx = o.dragging ? o.dragX : (i - (n - 1) / 2) * HAND_STEP + shift, ty = o.dragging ? 0.1 : ((up || o.picked || (GM.callArm && callPick(o.tile))) ? 0.07 : 0), ts = up ? 1.2 : 1, k = Math.min(1, dt * 16);
-        var greyNow = !!GM.callArm && !callUsable(o.tile, o.picked);   // in a call, the tiles it cannot use are greyed out
+        var greyNow = GM.callArm ? !callUsable(o.tile, o.picked) : !!(GM.blocked && GM.blocked[o.tile]);   // in a call, the tiles it cannot use are greyed out; on your turn, the tiles you may not throw
         if (greyNow !== !!o.greyed) { handDim(o, greyNow); o.greyed = greyNow; }
         o.x += (tx - o.x) * k; o.y += (ty - o.y) * k; o.s += (ts - o.s) * k;
         if (o.fromWorld && !o.from) o.from = handFromWorld(o.fromWorld) || { x: o.x, y: -0.6 };
@@ -3747,16 +3826,15 @@ function playTileClick() {
     }
     function gameTile(t, flat) {
       var g = makePiece();
+      g.userData.type = t;   // the type this tile shows (makePiece's own type is the wall shuffle's, not this one)
       var jadeMat = g.children[0].material;   // the jade stays on the back as the backing
+      g.children[0].geometry.dispose(); g.children[1].geometry.dispose();   // makePiece's own shapes are replaced before they are ever drawn
       // the jade back is the thick side; the type face is the thin one (the front faces up, so it is the one you read)
-      var bgeo = new THREE.ExtrudeGeometry(pieceRound(0.5, 0.7, 0.06), { depth: 0.34 * 2 / 3, bevelEnabled: false, curveSegments: 3 });
-      g.children[1].geometry = bgeo; g.children[1].material = jadeMat; g.children[1].position.z = -0.17;   // back: z -0.17 to 0.06
+      g.children[1].geometry = gameBackGeo(); g.children[1].material = jadeMat; g.children[1].position.z = -0.17;   // back: z -0.17 to 0.06
       // your hand shows the style sheet on the face you see (the front), not the jade back
-      var fgeo = new THREE.ExtrudeGeometry(pieceRound(0.5, 0.7, 0.06), { depth: 0.34 / 3, bevelEnabled: false, curveSegments: 3 });
       g.children[0].position.z = 0.17 - 0.34 / 3;   // front: 0.06 to 0.17, so the two sides meet with no gap
-      typeUVFront(fgeo, t);
       // the decal is on the front face only (extrude group 0); the sides of the front third stay plain white (group 1)
-      g.children[0].geometry = fgeo; g.children[0].material = [typeMats[t], pieceWhite];
+      g.children[0].geometry = gameFrontGeo(t); g.children[0].material = [typeMats[t], pieceWhite];
       var k = 1;
       if (flat) {   // hand tiles are not lit: the face reads as printed, the same from any angle
         var fw = new THREE.MeshBasicMaterial({ color: 0xd2cec6 }), fty = new THREE.MeshBasicMaterial({ map: tileSheet, color: 0xd4d0c8 }), fj = new THREE.MeshBasicMaterial({ map: jadeTex, color: jadeMat.color.clone() });
@@ -3788,34 +3866,36 @@ function playTileClick() {
       var S = GM.G; if (!S) return;
       updateRiichiTags();
       hoverD = null;
-      GM.handMeshes.forEach(function (m) { tableGroup.remove(m); }); GM.handMeshes = [];
-      GM.discardMeshes.forEach(function (m) { tableGroup.remove(m); }); GM.discardMeshes = [];
+      disposeAll(GM.handMeshes); GM.handMeshes = [];
+      disposeAll(GM.discardMeshes); GM.discardMeshes = [];
       (GM.likeGlows || []).forEach(function (m) { tableGroup.remove(m); }); GM.likeGlows = []; GM.likeType = null;
       dealt = dealt.filter(function (d) { return !d.game; });
       renderHandBar(S);   // your hand is shown in the UI, not on the table
       // called sets are drawn on the table (below), not in a corner panel
       setBotFaces();      // the other players' rows follow their hand sizes
       refreshSeatNames(); // names above the winds follow who is in each seat
-      var wallEdge = ["N", "W", "S", "E"];   // the same order as the deal and the engine: the draw runs N, W, S, E; the dead wall is on W
-      var consumed = (GM.liveJx ? GM.liveJx.length : 136) - S.wall.length;   // live-wall tiles drawn so far
-      for (var jx = 0; jx < consumed; jx++) {
-        var lj2 = GM.liveJx ? GM.liveJx[jx] : jx;
-        var st2 = findSrc(wallEdge[Math.floor(lj2 / 34)], Math.floor((lj2 % 34) / 2), (lj2 % 34) % 2 === 0 ? 1 : 0);
-        if (st2) st2.visible = false;   // this stack has been drawn
-      }
-      // dead-wall stacks disappear as kan replacements are taken from them, first stack first
-      var deadUsed = GM.deadJx && S.dead ? GM.deadJx.length - S.dead.length : 0;
-      for (var dd = 0; dd < deadUsed; dd++) {
-        var dj2 = GM.deadJx[dd];
-        var st3 = findSrc(wallEdge[Math.floor(dj2 / 34)], Math.floor((dj2 % 34) / 2), (dj2 % 34) % 2 === 0 ? 1 : 0);
-        if (st3) st3.visible = false;
+      if (!GM.liveJx) { GM.liveJx = drawOrderJx(); GM.deadJx = DEAD_JX.slice(); }   // a joining player's table: the same wall order as the host's
+      // a drawn tile leaves its stack (from the break, clockwise); after a kan the live wall ends one tile sooner, but no stack moves
+      var consumed = GM.liveJx.length - S.wall.length - (S.tailMoved || 0);
+      for (var jx = 0; jx < consumed && jx < GM.liveJx.length; jx++) { var st2 = jxPiece(GM.liveJx[jx]); if (st2) st2.visible = false; }
+      // kan replacements come off the dead wall at the break end, top tile first
+      var deadUsed = S.rinshanTaken !== undefined ? S.rinshanTaken : (S.dead ? GM.deadJx.length - S.dead.length : 0);
+      for (var dd = 0; dd < deadUsed && dd < GM.deadJx.length; dd++) { var st3 = jxPiece(GM.deadJx[dd]); if (st3) st3.visible = false; }
+      // the dora indicators: one at the deal, one more after each kan, each showing the engine's tile
+      if (S.doraInd && GM.doraPieces) {
+        if (S.doraInd.length > (GM.doraFlipped || 0)) flipDora(S.doraInd.length);
+        S.doraInd.forEach(function (t, i) { if (i < GM.doraFlipped) retypePiece(GM.doraPieces[i], t); });
       }
       S.discards.forEach(function (pile, seat) {
+        var rowShift = {}, side = S.riichiAt ? S.riichiAt[seat] : -1;
         pile.forEach(function (t, k) {
+          var g = DISC[seat], dc = k % 6, dr = Math.floor(k / 6), sideways = k === side;
+          var lx = (dc - 2.5) * 0.324 + (rowShift[dr] || 0), lz = (dr - 2) * 0.428, yaw = g[2];   // five rows of six, centred   // the tile's real footprint, so the discards touch with no spacers
+          if (sideways) { lx += 0.052; lz += 0.052; rowShift[dr] = (rowShift[dr] || 0) + 0.104; }   // the riichi tile lies sideways: it is wider, so the rest of its row moves along
           if (seat !== 0 && k >= (GM.shown && GM.shown[seat] !== undefined ? GM.shown[seat] : 0)) return;   // a bot's tile waits its turn to be put down
-          var m = gameTile(t), g = DISC[seat], dc = k % 6, dr = Math.floor(k / 6);
-          var lx = (dc - 2.5) * 0.324, lz = (dr - 2) * 0.428, yaw = g[2];   // five rows of six, centred   // the tile's real footprint, so the discards touch with no spacers
-          m.rotation.order = "YXZ"; m.rotation.set(-Math.PI / 2, yaw, 0);   // face up (the type side is the top), and turned so the top of each tile points away from the player who threw it: it reads the right way up to them
+          if (S.over && S.result && S.result.type === 'ron' && S.result.how !== 'chankan' && seat === S.result.from && k === pile.length - 1) return;   // the winning tile went to the winner's hand
+          var m = gameTile(t);
+          m.rotation.order = "YXZ"; m.rotation.set(-Math.PI / 2, yaw + (sideways ? Math.PI / 2 : 0), 0);   // face up (the type side is the top), and turned so the top of each tile points away from the player who threw it: it reads the right way up to them
           m.position.set(g[0] + lx * Math.cos(yaw) + lz * Math.sin(yaw), 0.12, g[1] - lx * Math.sin(yaw) + lz * Math.cos(yaw));
           // the newest discard flies from the thrower's edge to its place (once per tile; a re-render does not replay it)
           if (!GM.flying) GM.flying = {};
@@ -3832,8 +3912,8 @@ function playTileClick() {
           // the most recent discard gets a soft yellow glow under it, so it is easy to spot
           if (S.last && S.last.seat === seat && k === pile.length - 1 && !S.over) {
             var glow = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.56), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.75, depthWrite: false }));
-            glow.rotation.order = "YXZ"; glow.rotation.set(-Math.PI / 2, yaw, 0);
-            glow.position.set(m.position.x, 0.03, m.position.z);
+            glow.rotation.order = "YXZ"; glow.rotation.set(-Math.PI / 2, yaw + (sideways ? Math.PI / 2 : 0), 0);
+            glow.position.set(m.userData.fly ? m.userData.fly.to.x : m.position.x, 0.03, m.userData.fly ? m.userData.fly.to.z : m.position.z);
             tableGroup.add(glow); GM.discardMeshes.push(glow);
           }
         });
@@ -3843,16 +3923,32 @@ function playTileClick() {
       // toward the middle; the next set stacks in the row inward, so the sets sit one above another
       // per seat: [corner x, corner z, along x, along z, inward x, inward z]
       var MELD_CORNER = [[5.2, 4.9, -1, 0, 0, -1], [4.1, -4.5, 0, 1, -1, 0], [-4.5, -4.1, 1, 0, 0, 1], [-4.1, 4.5, 0, -1, 1, 0]];
+      // In each set the called tile lies sideways on the side of the player it came from (left, across or right; a chi always
+      // from the left), an added kan's fourth tile lies on top of it, and a closed kan shows its two end tiles face down.
       S.melds.forEach(function (melds, seat) {
         var c = MELD_CORNER[seat], yaw = DISC[seat][2];
         melds.forEach(function (meld, row) {
-          var tiles = meld.type === 'chi' ? meld.seq.concat([meld.t]).sort(function (a, b) { return a - b; }) : (meld.type === 'kan' || meld.type === 'ankan') ? [meld.t, meld.t, meld.t, meld.t] : [meld.t, meld.t, meld.t];
-          tiles.forEach(function (t, j) {
-            var m = gameTile(t);
-            m.rotation.order = "YXZ"; m.rotation.set(-Math.PI / 2, yaw + Math.PI, 0);   // flat, type face up, as the discards are
-            var across = row * 0.46, along = j * 0.36;
-            m.position.set(c[0] + c[2] * along + c[4] * across, 0.12, c[1] + c[3] * along + c[5] * across);
-            tableGroup.add(m); GM.discardMeshes.push(m);
+          var rel = meld.from === undefined ? 3 : (meld.from - seat + 4) % 4, list = [];   // 3 = the player on the left, 2 = across, 1 = the right
+          if (meld.type === 'chi') { var rest = meld.seq.slice().sort(function (a, b) { return a - b; }); list = [{ t: meld.t, side: true }, { t: rest[0] }, { t: rest[1] }]; }
+          else if (meld.type === 'ankan') list = [{ t: meld.t, down: true }, { t: meld.t }, { t: meld.t }, { t: meld.t, down: true }];
+          else {
+            var cnt = (meld.type === 'pon' || meld.added) ? 3 : 4, at = rel === 3 ? 0 : rel === 2 ? 1 : cnt - 1;
+            for (var q = 0; q < cnt; q++) list.push({ t: meld.t, side: q === at, added: !!meld.added && q === at });
+          }
+          var along = 0;   // laid from the corner (the owner's right) toward the middle, so the list is walked from its right end
+          list.slice().reverse().forEach(function (it) {
+            var w = it.side ? 0.428 : 0.324, mid = along + w / 2 - 0.162;
+            along += w + 0.036;
+            [0, 1].forEach(function (layer) {
+              if (layer === 1 && !it.added) return;
+              var m = gameTile(it.t);
+              m.rotation.order = "YXZ";
+              if (it.down) m.rotation.set(Math.PI / 2, yaw + Math.PI, 0);                     // face down: the jade back up
+              else m.rotation.set(-Math.PI / 2, yaw + Math.PI + (it.side ? Math.PI / 2 : 0), 0);   // flat, type face up, as the discards are
+              var across = row * 0.46 - (it.side ? 0.052 : 0);                                     // a sideways tile keeps to the owner's edge of its row
+              m.position.set(c[0] + c[2] * mid + c[4] * across, 0.12 + layer * 0.208, c[1] + c[3] * mid + c[5] * across);
+              tableGroup.add(m); GM.discardMeshes.push(m);
+            });
           });
         });
       });
@@ -3881,34 +3977,147 @@ function playTileClick() {
       winPanel.appendChild(panelButton("Ron", "#c8452f", function () { actCall(has("ron")[0]); gameAfter(); }, canRon));
       winPanel.appendChild(panelButton("Tsumo", "#f2d200", function () { actTsumo(); gameAfter(); }, canTsumo));
       callPanel.style.display = "grid"; winPanel.style.display = "flex";   // always there, lit only when the move is possible
-      // closed kan (four in hand) and added kan (a fourth tile for your own Pon), both on your turn
-      var quads = [], adds = [];
-      var quiet = [1, 2, 3].every(function (p) { return S.melds[p].length === 0; });   // added kan only while no other player has called
-      if (!S.over && S.phase === "discard" && S.turn === 0) for (var qt = 0; qt < 34; qt++) {
-        var have = S.hands[0].filter(function (x) { return x === qt; }).length;
-        if (have === 4) quads.push(qt);
-        if (quiet && have >= 1 && S.melds[0].some(function (m) { return m.type === 'pon' && m.t === qt; })) adds.push(qt);
-      }
-      quads.forEach(function (qt) { callPanel.appendChild(panelButton("Kan " + tileName(qt), "#3aa846", function () { actKan(qt); gameAfter(); })); });
-      adds.forEach(function (qt) { callPanel.appendChild(panelButton("Added Kan " + tileName(qt), "#3aa846", function () { actAddKan(qt); gameAfter(); })); });
-      gameHud.textContent = S.over ? gameResultText(S, names) : (S.phase === "discard" && S.turn === 0 ? "Your turn: click a tile to discard" : (callWait ? "Call available: take it, or let it go" : "Waiting for " + names[S.turn]));
-      if (GM.riichiMode && S.phase === "discard" && S.turn === 0) gameHud.textContent = "Riichi: click the tile to discard";
+      // closed kan (four in hand) and added kan (a fourth tile for your own Pon), both on your turn, by the engine's rules
+      var ko = MJG.kanOptions(S, 0);
+      ko.closed.forEach(function (qt) { callPanel.appendChild(panelButton("Kan " + tileName(qt), "#3aa846", function () { actKan(qt); gameAfter(); })); });
+      ko.added.forEach(function (qt) { callPanel.appendChild(panelButton("Added Kan " + tileName(qt), "#3aa846", function () { actAddKan(qt); gameAfter(); })); });
+      var myTurn = !S.over && S.phase === "discard" && S.turn === 0, status;
+      // the hand tiles that cannot be thrown now (in riichi only the drawn tile; after a call not the tile called; choosing a
+      // riichi discard, only the tiles that leave you waiting) are greyed out in the hand
+      GM.blocked = {};
+      if (myTurn) S.hands[0].forEach(function (t) { if (GM.blocked[t] === undefined) GM.blocked[t] = GM.riichiMode ? !MJG.canRiichi(S, 0, t) : !MJG.canDiscard(S, 0, t); });
+      if (S.over) status = gameResultText(S, names);
+      else if (myTurn && GM.riichiMode) status = "Riichi: click the tile to discard";
+      else if (myTurn && S.riichi[0]) status = S.canTsumo ? "Tsumo, or let it go and discard the tile you drew" : "Riichi: discard the tile you drew";
+      else if (myTurn && S.kuikae && S.kuikae[0]) status = "Your turn: discard (not the tile you just called)";
+      else if (myTurn) status = "Your turn: click a tile to discard";
+      else status = callWait ? "Call available: take it, or let it go" : "Waiting for " + names[S.turn];
+      gameHud.textContent = roundText(S) + "\n" + status;
       gameHud.style.pointerEvents = "auto";
+      updateWindRows(S);
+      renderResult(S);
       showLaggedDiscards(S);
+      autoAct();
+    }
+    // the round, the honba and riichi sticks, and the dora (the tile after each indicator)
+    function roundText(S) {
+      var dora = (S.doraInd || []).map(function (ind) { return tileName(MJ.doraFrom(ind)); });
+      var me = S.seatWind ? WINDS[S.seatWind[0] - 27] : "", pts = S.points ? Math.round(S.points[0]).toLocaleString("en-US") : "";
+      return WINDS[S.roundWind || 0] + " " + (S.handNo || 1) + " · honba " + (S.honba || 0) + " · sticks " + (S.sticks || 0) +
+        "\nYou: " + me + (pts ? " · " + pts : "") + (dora.length ? " · dora " + dora.join(", ") : "");
+    }
+    // the hand result: who won and how, every yaku with its han, fu and points, the dora, and everyone's points
+    var resultPanel = document.createElement("div");
+    resultPanel.style.cssText = "position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:6500;display:none;width:min(92vw,420px);box-sizing:border-box;max-height:calc(100% - 300px);min-height:120px;overflow:auto;font:15px MGPixel, monospace;line-height:1.45;color:#f3e9d6;background:rgba(26,14,6,.93);border:3px solid #2a1808;box-shadow:inset 0 0 0 2px #6b4628;padding:12px 16px;pointer-events:auto;";
+    ov.appendChild(resultPanel);
+    function fmtPts(n) { n = Math.round(n); return (n > 0 ? "+" : n < 0 ? "-" : "") + Math.abs(n).toLocaleString("en-US"); }
+    function renderResult(S) {
+      if (!S || !S.over || !S.result) { resultPanel.style.display = "none"; GM.resultShown = null; return; }
+      var r = S.result, key = JSON.stringify([r.type, r.winner, r.from, S.points, S.handNo, S.honba]);
+      if (GM.resultShown === key) return;
+      GM.resultShown = key;
+      resultPanel.innerHTML = ""; resultPanel.style.display = "block";
+      var names = ["You", "Right", "Center", "Left"];
+      function row(left, right, css) {
+        var d = document.createElement("div"); d.style.cssText = "display:flex;justify-content:space-between;gap:14px;" + (css || "");
+        var a = document.createElement("span"); a.textContent = left; d.appendChild(a);
+        if (right !== undefined) { var b = document.createElement("span"); b.textContent = right; b.style.whiteSpace = "nowrap"; d.appendChild(b); }
+        resultPanel.appendChild(d); return d;
+      }
+      var head = "font-size:19px;color:#f2d200;margin-bottom:6px;";
+      if (r.type === "exhausted") {
+        row("Draw: the wall ran out", undefined, head);
+        row("Tenpai", r.tenpai.length ? r.tenpai.map(function (p) { return names[p]; }).join(", ") : "nobody");
+        if (r.tenpai.length === 0 || r.tenpai.length === 4) row("No tenpai payments");
+      } else {
+        var how = { rinshan: " (rinshan kaihou)", chankan: " (robbing a kan)", haitei: " (last tile)", houtei: " (last discard)" }[r.how] || "";
+        row((r.winner === 0 ? "You win" : names[r.winner] + " wins") + " by " + (r.type === "tsumo" ? "tsumo" : "ron") + how, undefined, head);
+        if (r.type === "ron" && r.from !== null && r.from !== undefined) row("Dealt in by " + (r.from === 0 ? "you" : names[r.from]));
+        if (r.yakuman && r.yakuman.length) r.yakuman.forEach(function (y) { row(y.name + " " + y.jp, y.double ? "double yakuman" : "yakuman"); });
+        else (r.yaku || []).forEach(function (y) { row(y.name + " " + y.jp, y.han + " han"); });
+        var val = r.yakuman && r.yakuman.length ? r.limit : (r.fu + " fu " + r.han + " han" + (r.limit ? " · " + r.limit : ""));
+        row(val, (r.value || 0).toLocaleString("en-US"), "margin-top:6px;color:#9fe3a1;");
+        if (r.honba) row("Honba " + r.honba, "+" + (300 * r.honba).toLocaleString("en-US"));
+        if (r.sticks) row("Riichi sticks", "+" + (1000 * r.sticks).toLocaleString("en-US"));
+      }
+      var ind = (S.doraInd || []).map(tileName).join(", ");
+      if (ind) row("Dora indicator" + (S.doraInd.length > 1 ? "s" : ""), ind, "margin-top:6px;opacity:.85;font-size:13px;");
+      if (r.uraInd && r.uraInd.length) row("Ura dora indicator" + (r.uraInd.length > 1 ? "s" : ""), r.uraInd.map(tileName).join(", "), "opacity:.85;font-size:13px;");
+      var nx = MJG.nextHandOpts(S);
+      var tbl = document.createElement("div"); tbl.style.cssText = "margin-top:8px;border-top:1px solid #6b4628;padding-top:6px;"; resultPanel.appendChild(tbl);
+      (nx.gameOver ? nx.standings.map(function (x) { return x.seat; }) : [0, 1, 2, 3]).forEach(function (p, i) {
+        var d = (r.delta || [0, 0, 0, 0])[p], label = (nx.gameOver ? (i + 1) + ". " : "") + names[p] + " · " + WINDS[(S.seatWind[p] || 27) - 27];
+        var pts = nx.gameOver ? nx.points[p] : S.points[p];
+        var line = row(label, Math.round(pts).toLocaleString("en-US") + (d ? " (" + fmtPts(d) + ")" : ""));
+        tbl.appendChild(line);
+      });
+      if (S.sticks && !nx.gameOver) row("Riichi sticks carried over", String(S.sticks), "font-size:13px;opacity:.85;");
+      if (nx.gameOver) row("Game over", undefined, "margin-top:6px;color:#f2d200;");
+      if (NET.role === 'client') { row(nx.gameOver ? "The host can start a new game" : "Waiting for the host to deal the next hand", undefined, "margin-top:10px;opacity:.8;font-size:13px;"); return; }
+      var btn = panelButton(nx.gameOver ? "New game" : "Next hand", "#f2d200", function () { nextHand(nx.gameOver); });
+      btn.style.marginTop = "10px"; btn.style.width = "100%"; btn.style.animation = "";
+      resultPanel.appendChild(btn);
+    }
+    // the next hand on the same table: the pieces are shuffled again, the arrow turns to the new East and the deal replays
+    function nextHand(fresh) {
+      var S = GM.G; if (!S || !S.over || NET.role === 'client') return;
+      var nx = fresh ? null : MJG.nextHandOpts(S);
+      GM.match = nx && !nx.gameOver ? nx : null;
+      var dealer = GM.match ? GM.match.dealer : Math.floor(Math.random() * 4);
+      resetTable(dealer);
+      if (NET.role === 'host') Object.keys(NET.conns).forEach(function (k) { var c = NET.conns[k]; if (c && c.open && k !== 'host') c.send({ t: 'next', starter: dealer }); });
+    }
+    function resetTable(dealer) {
+      var deck = [];
+      for (var i = 0; i < 136; i++) deck.push(Math.floor(i / 4));
+      for (var i2 = deck.length - 1; i2 > 0; i2--) { var j2 = Math.floor(Math.random() * (i2 + 1)); var x2 = deck[i2]; deck[i2] = deck[j2]; deck[j2] = x2; }
+      var k = 0;
+      tableGroup.children.forEach(function (c) {
+        if (!c.userData.home) return;                      // the wall pieces (each keeps the place it was built in)
+        retypePiece(c, deck[k++ % 136]);
+        c.position.copy(c.userData.home.p); c.rotation.copy(c.userData.home.r); c.visible = true;
+      });
+      dealt.forEach(function (d) { disposeMesh(d.m); }); dealt = [];
+      buildHandRows();
+      disposeAll(GM.discardMeshes); GM.discardMeshes = []; disposeAll(GM.handMeshes); GM.handMeshes = []; disposeAll(GM.revealMeshes); GM.revealMeshes = [];
+      (GM.likeGlows || []).forEach(function (m) { tableGroup.remove(m); }); GM.likeGlows = []; GM.likeType = null;
+      if (GM.showTimer) { clearTimeout(GM.showTimer); GM.showTimer = null; }
+      if (GM.autoTimer) { clearTimeout(GM.autoTimer); GM.autoTimer = null; }
+      GM.G = null; GM.started = false; GM.revealed = false; GM.lastHandLen = undefined; GM.previewN = undefined; GM.handoff = false;
+      GM.callArm = null; GM.chiPick = []; GM.riichiMode = false; GM.shown = [0, 0, 0, 0]; GM.flying = {}; GM.doraPieces = null; GM.doraFlipped = 0; GM.resultShown = null; GM.revealSeats = null; GM.blocked = {};
+      handClear(); resultPanel.style.display = "none"; gameHud.textContent = "";
+      starter = dealer; arrowDone = false; westSet = false; arrowGroup.visible = true; tableGroup.visible = false; startLbl.style.opacity = "0";
+      t0 = performance.now();
+      renderIdleActions();
+    }
+    // debug: a bot plays your seat (paced, so the table can be watched)
+    function autoAct() {
+      var S = GM.G;
+      if (!GM.autoSelf || !S || S.over || NET.role === 'client' || GM.autoTimer) return;
+      var mine = (S.phase === "discard" && S.turn === 0) || (S.phase === "call" && S.queue.length && S.queue[0].player === 0);
+      if (!mine) return;
+      GM.autoTimer = setTimeout(function () {
+        GM.autoTimer = null;
+        var S2 = GM.G; if (!S2 || S2.over || !GM.autoSelf) return;
+        if (S2.phase === "call" && S2.queue[0] && S2.queue[0].player === 0) {
+          MJG.humanCall(S2, S2.queue[0].opts.filter(function (o) { return o.type === "ron"; })[0] || null, 0);
+        } else if (S2.phase === "discard" && S2.turn === 0) {
+          if (S2.canTsumo) MJG.humanTsumo(S2, 0);
+          else { var t = MJG.botDiscard(S2, 0); if (MJG.canRiichi(S2, 0, t)) MJG.humanRiichi(S2, t, 0); else MJG.humanDiscard(S2, t, 0); }
+        }
+        gameAfter();
+      }, 650);
     }
     // the draw: who was tenpai and the points each seat gains or loses
     function exhaustedText(r, names) {
       var who = function (p) { return p === 0 ? "you" : names[p]; };
-      var ten = r.tenpai.length ? r.tenpai.map(who).join(", ") : "nobody";
-      var pay = r.delta.map(function (d, p) { return d ? who(p) + " " + (d > 0 ? "+" : "") + d : ""; }).filter(Boolean).join(", ");
-      return "Hand over: a draw (wall ran out). Tenpai: " + ten + (pay ? ". Points: " + pay : ". No payments: all tenpai or all noten");
+      return "Hand over: a draw (the wall ran out). Tenpai: " + (r.tenpai.length ? r.tenpai.map(who).join(", ") : "nobody");
     }
-    function gameResultText(S, names) {                // who won, how, and every yakuman the hand held
+    function gameResultText(S, names) {                // who won, how, and what the hand was worth (the full list is in the result panel)
       var r = S.result; if (r && r.type === "exhausted") return exhaustedText(r, names); if (!r) return "Hand over: no result recorded"; if (r.winner === undefined) return "Hand over: " + r.type + " (no winner recorded)";
       var shape = { standard: "", chiitoitsu: " (seven pairs)", kokushi: " (thirteen orphans)" }[r.shape] || "";
-      var how = { rinshan: ", rinshan kaihou", haitei: ", haitei raoyue", houtei: ", houtei raoyui" }[r.how] || "";
-      var yk = (r.yakuman || []).map(function (y) { return y.name + (y.double ? " (double)" : ""); });
-      return "Hand over: " + (r.winner === 0 ? "you win" : names[r.winner] + " wins") + (r.riichi ? " after riichi" : "") + " by " + r.type + shape + how + (yk.length ? " - yakuman: " + yk.join(", ") : "");
+      var how = { rinshan: ", rinshan kaihou", chankan: ", chankan", haitei: ", haitei raoyue", houtei: ", houtei raoyui" }[r.how] || "";
+      return "Hand over: " + (r.winner === 0 ? "you win" : names[r.winner] + " wins") + " by " + r.type + shape + how;   // the yaku and points are in the result box
     }
     // the ambient glow: a soft pulse on the call and win buttons while they are available
     function ensureAmbientStyle() {
@@ -4050,10 +4259,7 @@ function playTileClick() {
           var o = pool.splice(k, 1)[0];
           if (!o.handShown && o.src) o.cur = o.src.position.clone();   // a tile that is newly shown starts at the wall
           o.handShown = true; o.ttype = t; o.ri = j; o.to = slot[j].clone();
-          var back = o.m.children[1];
-          var bgeo = new THREE.ExtrudeGeometry(pieceRound(0.5, 0.7, 0.06), { depth: 0.34 / 3, bevelEnabled: false, curveSegments: 3 });
-          typeUV(bgeo, t);
-          back.geometry.dispose(); back.geometry = bgeo; back.material = [typeMats[t], pieceWhite];   // the type on the face, white on the sides (as makePiece), so the edges show no type
+          setBackType(o.m, t);   // the type on the face, white on the sides (as makePiece), so the edges show no type
         });
         pool.forEach(function (d) { d.handShown = false; });
       });
@@ -4066,16 +4272,28 @@ function playTileClick() {
     // the view for seat m: their own hand, everyone's discards and melds, and only tile counts for hidden hands. Seats are turned so m is seat 0.
     NET.viewFor = function (S, m) {
       function rot(a) { return [0, 1, 2, 3].map(function (i) { return a[(m + i) % 4]; }); }
-      var hands = rot(S.hands).map(function (h, i) { return i === 0 ? h.slice() : h.map(function () { return 0; }); });
+      function rs(s) { return (s === null || s === undefined || s < 0) ? s : (s - m + 4) % 4; }   // a seat number, turned to this player's view
+      // the other hands are hidden (tile counts only) until the hand is over; then everyone's tiles are shown
+      var hands = rot(S.hands).map(function (h, i) { return (i === 0 || S.over) ? h.slice() : h.map(function () { return 0; }); });
+      var melds = rot(S.melds).map(function (ms) { return ms.map(function (x) { var y = Object.assign({}, x); if (y.from !== undefined) y.from = rs(y.from); return y; }); });
+      var r = S.result ? Object.assign({}, S.result) : null;
+      if (r) {
+        if (r.winner !== undefined) r.winner = rs(r.winner);
+        if (r.from !== undefined) r.from = rs(r.from);
+        if (r.delta) r.delta = rot(r.delta);
+        if (r.tenpai) r.tenpai = r.tenpai.map(rs);
+      }
       return {
-        hands: hands, melds: rot(S.melds), discards: rot(S.discards), riichi: rot(S.riichi), seatWind: rot(S.seatWind),
-        wall: new Array(S.wall.length).fill(0),
-        turn: (S.turn - m + 4) % 4, dealer: (S.dealer - m + 4) % 4, roundWind: S.roundWind,
-        phase: S.phase, over: S.over,
-        result: S.result ? Object.assign({}, S.result, S.result.winner !== undefined ? { winner: (S.result.winner - m + 4) % 4 } : {}) : null,
-        last: S.last ? { seat: (S.last.seat - m + 4) % 4, t: S.last.t } : null,
-        queue: S.queue.map(function (e) { return { player: (e.player - m + 4) % 4, opts: e.player === m ? e.opts : [] }; }),
-        canTsumo: !!S.canTsumo && S.turn === m, human: 0, humans: [0]
+        hands: hands, melds: melds, discards: rot(S.discards), riichi: rot(S.riichi), seatWind: rot(S.seatWind), riichiAt: rot(S.riichiAt || [-1, -1, -1, -1]),
+        wall: new Array(S.wall.length).fill(0), dead: new Array((S.dead || []).length).fill(0),
+        rinshanTaken: S.rinshanTaken || 0, tailMoved: S.tailMoved || 0, kanCount: S.kanCount || 0, doraInd: (S.doraInd || []).slice(),
+        turn: rs(S.turn), dealer: rs(S.dealer), startDealer: rs(S.startDealer), roundWind: S.roundWind, handNo: S.handNo, honba: S.honba, sticks: S.sticks, points: rot(S.points),
+        phase: S.phase, over: S.over, result: r,
+        last: S.last ? { seat: rs(S.last.seat), t: S.last.t, added: !!S.last.added } : null,
+        queue: S.queue.map(function (e) { return { player: rs(e.player), opts: e.player === m ? e.opts : [] }; }),
+        canTsumo: !!S.canTsumo && S.turn === m, human: 0, humans: [0],
+        kuikae: [S.kuikae ? S.kuikae[m] : null, null, null, null], justCalled: [!!(S.justCalled && S.justCalled[m]), false, false, false],
+        lastDraw: [S.lastDraw ? S.lastDraw[m] : null, null, null, null]
       };
     };
     NET.broadcast = function () {
@@ -4202,6 +4420,7 @@ function playTileClick() {
       if (msg.t === 'seat') { NET.mySeat = msg.seat; starter = (msg.starter - msg.seat + 4) % 4; }
       else if (msg.t === 'lobby') { NET.lastSlots = msg.slots; netLobbyDraw(msg.slots, 'Waiting for the host to start'); }
       else if (msg.t === 'begin') NET.begin();
+      else if (msg.t === 'next') resetTable((msg.starter - (NET.mySeat || 0) + 4) % 4);   // the host dealt the next hand
       else if (msg.t === 'view') netApplyView(msg.v);
       else if (msg.t === 'full') netLobbyShow("Room " + NET.room + " is full.");
       else if (msg.t === 'chat') chatAdd(msg.whisper ? "(whisper) " + msg.name : msg.name, msg.text, msg.time);
@@ -4275,26 +4494,21 @@ function playTileClick() {
       dealt.forEach(function (d) { if (d.edge === "S" && !d.game) d.discarded = true; });
       setupWinds();   // the wind labels appear when the round starts, not before
       // the dealt table tiles stay until each one's hand tile takes its place (renderHandBar and drawHand)
-      // one shuffle: the engine plays the tiles the table shows, in the same order they are drawn from the wall
-      var wallEdgeOrder = ["N", "W", "S", "E"], wallTypes = [];   // the draw starts at the north wall's left end, then runs round
-      for (var jx = 0; jx < 136; jx++) {
-        var pc = findSrc(wallEdgeOrder[Math.floor(jx / 34)], Math.floor((jx % 34) / 2), (jx % 34) % 2 === 0 ? 1 : 0);
-        wallTypes.push(pc ? pc.userData.type : 0);
-      }
+      // one shuffle: the engine plays the tiles the table shows, in the order they are drawn (from the break, clockwise),
+      // with the dead wall's fourteen tiles after them (the West wall's stacks 10 to 16, the break end first)
+      GM.liveJx = drawOrderJx(); GM.deadJx = DEAD_JX.slice();
+      var wallTypes = GM.liveJx.concat(GM.deadJx).map(function (jx) { var pc = jxPiece(jx); return pc ? pc.userData.type : 0; });
+      var deadIdx = GM.deadJx.map(function (_, i) { return GM.liveJx.length + i; });
       var humanHand = dealt.filter(function (d) { return d.edge === "S" && !d.game && d.src; })
         .sort(function (a, b) { return a.ri - b.ri; })
         .map(function (d) { return d.src.userData.type; });
-      // the dead wall: the seven stacks at East's top-left end, first stack first; each stack's top tile, then its bottom
-      var deadJx = [];
-      for (var dk = 0; dk < 7; dk++) deadJx.push(34 + 2 * (10 + dk), 34 + 2 * (10 + dk) + 1);   // the West wall (section 1), stacks 10 to 16: its right-hand end from the West player's view
-      GM.deadJx = deadJx;
       GM.shown = [0, 0, 0, 0];
       GM.flying = {};   // a new game: its throws fly in again
-      GM.revealed = false; (GM.revealMeshes || []).forEach(function (m) { tableGroup.remove(m); }); GM.revealMeshes = [];   // bot tiles shown so far, per seat
+      GM.revealed = false; disposeAll(GM.revealMeshes); GM.revealMeshes = [];   // bot tiles shown so far, per seat
       if (GM.showTimer) { clearTimeout(GM.showTimer); GM.showTimer = null; }
-      GM.liveJx = [];
-      for (var lj = 0; lj < 136; lj++) if (deadJx.indexOf(lj) < 0) GM.liveJx.push(lj);
-      GM.G = MJG.newGame({ humans: NET.humanSeats(), dealer: starter, wallTypes: wallTypes, humanHand: humanHand, deadJx: deadJx });
+      var match = GM.match || {};   // the game so far: the round, the honba, the sticks and everyone's points (empty for the first hand)
+      GM.G = MJG.newGame({ humans: NET.humanSeats(), dealer: starter, wallTypes: wallTypes, humanHand: humanHand, deadJx: deadIdx,
+        roundWind: match.roundWind || 0, handNo: match.handNo || 1, honba: match.honba || 0, sticks: match.sticks || 0, points: match.points, startDealer: match.startDealer !== undefined ? match.startDealer : starter });
       setBotFaces();
       gameRender();
       NET.broadcast();
@@ -4429,6 +4643,10 @@ function playTileClick() {
         var riichiEl = document.createElement("div"); riichiEl.textContent = "Riichi";
         riichiEl.style.cssText = "display:none;color:#ff8c1a;font:15px MGPixel, monospace;line-height:1.2;";
         c.appendChild(riichiEl);
+        var ptsEl = document.createElement("div");   // this seat's points, under its wind
+        ptsEl.style.cssText = "color:#d9c3a0;font:14px MGPixel, monospace;line-height:1.3;";
+        c.appendChild(ptsEl);
+        c.ptsEl = ptsEl;
         ov.appendChild(c);
         // the player's name sits above the wind, with a green box beside it; it shows only when someone holds that seat
         var nameEl = document.createElement("div");
@@ -4450,6 +4668,15 @@ function playTileClick() {
         (NET.lastSlots || []).forEach(function (sl) { if (sl.live) map[(sl.seat - me + 4) % 4] = sl.name || "Player"; });
       }
       return map;
+    }
+    // each seat's wind (it moves with the deal) and points, on the boxes over the other players
+    function updateWindRows(S) {
+      censorBoxes.forEach(function (b) {
+        if (b.seat === undefined) return;
+        var w = S.seatWind ? WINDS[S.seatWind[b.seat] - 27] : WINDS[(b.seat - starter + 4) % 4];
+        if (b.c.firstChild && b.c.firstChild.nodeType === 3) b.c.firstChild.nodeValue = w;
+        if (b.c.ptsEl && S.points) b.c.ptsEl.textContent = Math.round(S.points[b.seat]).toLocaleString("en-US");
+      });
     }
     // a player in riichi shows an orange "Riichi" under their wind (the engine's riichi flags, seat 0 = you)
     function updateRiichiTags() {
@@ -4474,21 +4701,22 @@ function playTileClick() {
       for (var r = 0; r < 3; r++) order.forEach(function (sp) { for (var q = 0; q < 4; q++) jList[sp].push(j++); });
       order.forEach(function (sp) { jList[sp].push(j++); });
       jList[dealer].push(j++);
-      var rowSeat = { S: 0, E: 1, N: 2, W: 3 }, wallEdge = ['N', 'W', 'S', 'E'];   // the draw starts at the north wall's left end, then runs round
+      var rowSeat = { S: 0, E: 1, N: 2, W: 3 }, drawJx = drawOrderJx();   // the deal starts at the break and runs clockwise, as the draws do
       dealt.forEach(function (d) {
         if (d.game || rowSeat[d.edge] === undefined) return;
         var list = jList[rowSeat[d.edge]];
         if (d.ri >= list.length) return;
-        var jj = list[d.ri], w = Math.floor(jj / 34), m2 = jj % 34, k2 = Math.floor(m2 / 2), layer = m2 % 2 === 0 ? 1 : 0;
-        d.src = findSrc(wallEdge[w], k2, layer);
+        d.src = jxPiece(drawJx[list[d.ri]]);
       });
     }
     var hoverD = null;   // the hand tile under the pointer, if any
     var hoverOpp = null;   // an opponent's hand tile under the pointer: it lifts a little, as yours does (they cannot be played)
     var censorBoxes = [];   // black boxes with each opponent's wind, over their faces
     function ease(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
+    var frameAt = performance.now();
     function frame() {
       var T = NET.lobby ? 0 : (performance.now() - t0) / 1000;   // the clock waits while a room is gathering
+      var fNow = performance.now(), glide = 1 - Math.pow(0.85, Math.min(30, (fNow - frameAt) / 16.7)); frameAt = fNow;   // the same glide speed at any frame rate
       if (!arrowDone) {
         var at = Math.min(1, T / 4), eo = 1 - Math.pow(1 - at, 3);
         var dd = startSeats[starter], thetaT = Math.atan2(-dd[1], dd[0]);
@@ -4512,16 +4740,16 @@ function playTileClick() {
         var st = 5.0 + (d.order !== undefined ? d.order : d.k) * 0.035, p = ease((T - st) / 0.55);
         // the 14th tile is only dealt to the seat that is East (the arrow's pick); other seats keep 13
         var active = !d.extra || d.edge === ['S', 'E', 'N', 'W'][starter];
-        d.m.visible = T >= st && active && !d.discarded && !GM.revealed && !(d.edge === 'S' && !d.game) && (d.game || d.handShown !== false);   // your own row never shows on the table: the dealt tiles go straight into the hand strip
+        d.m.visible = T >= st && active && !d.discarded && !(GM.revealed && (!GM.revealSeats || GM.revealSeats[d.edge])) && !(d.edge === 'S' && !d.game) && (d.game || d.handShown !== false);   // your own row never shows on the table: the dealt tiles go straight into the hand strip
         if (T >= st && active) d.src.visible = false;   // the wall piece leaves the wall as its tile is dealt
-        if (T >= st && active && d.edge === 'S' && !d.game && d.src.userData.layer === 1) {   // your own stacks: the piece under the dealt one goes too, so no row of loose wall pieces sits beneath your hand
-          if (d.twin === undefined) d.twin = findSrc('S', d.src.userData.idx, 0) || null;
+        if (T >= st && active && d.edge === 'S' && !d.game && !d.extra && d.src.userData.layer === 1) {   // your own stacks: the piece under the dealt one goes too, so no row of loose wall pieces sits beneath your hand
+          if (d.twin === undefined) d.twin = findSrc(d.src.userData.edge, d.src.userData.idx, 0) || null;   // the bottom tile of the same stack (it is dealt with it)
           if (d.twin) d.twin.visible = false;
         }
         d.hov = ((d.edge === 'S' && d === hoverD) || d === hoverOpp) ? Math.min(1, d.hov + 0.2) : Math.max(0, d.hov - 0.2);
         if (d.edge !== 'S' && !d.game && p >= 1) {   // the other hands: the piece glides to where its tile now sits
           if (!d.cur) d.cur = d.to.clone();
-          d.cur.lerp(d.to, 0.15); d.m.position.copy(d.cur);
+          d.cur.lerp(d.to, glide); d.m.position.copy(d.cur);
         } else d.m.position.lerpVectors(d.src.position, d.to, p);
         if (d.game) {   // hand tiles glide to their new slots and stay square in one flat plane (no tilt when dragged)
           if (d.cx === undefined) d.cx = d.to.x;
@@ -4583,7 +4811,7 @@ function playTileClick() {
         b.c.style.left = ((v.x * 0.5 + 0.5) * ov.clientWidth) + "px";
         b.c.style.top = ((-v.y * 0.5 + 0.5) * ov.clientHeight) + "px";
       });
-      if (GM.G && GM.G.over && GM.G.result && GM.G.result.winner !== undefined && !GM.revealed) revealHands(GM.G);
+      if (GM.G && GM.G.over && GM.G.result && !GM.revealed) revealHands(GM.G);
       // a thrown tile arcs from its thrower's edge onto the grid (about 0.4 seconds)
       GM.discardMeshes.forEach(function (m) {
         var f = m.userData && m.userData.fly; if (!f) return;
@@ -4654,15 +4882,20 @@ function playTileClick() {
   .swatches button { width: 32px !important; height: 26px !important; font-size: 10px !important; }
 }
 </style><script>
-// Four-player riichi-style mahjong engine: tiles, wall, hands, calls (pon, chi, kan), ron and tsumo.
+// Four-player riichi mahjong engine: tiles, wall, hands, calls (chi, pon, kan), ron and tsumo, yaku, fu and points.
 //
-// WHAT THE ENGINE IS WORKING TOWARDS (the full list lives in MJ.WIN_SHAPES, MJ.WIN_METHODS and MJ.YAKUMAN below):
+// WHAT THE ENGINE COVERS (the lists live in MJ.WIN_SHAPES, MJ.WIN_METHODS, MJ.YAKU and MJ.YAKUMAN below):
 //   Win shapes:   standard hand (four sets + a pair), seven pairs, thirteen orphans.
 //   Win methods:  tsumo (self-draw) and ron (off a discard), with the special circumstances rinshan kaihou, chankan, haitei and houtei.
-//   Yakuman:      kokushi musou, suuankou, daisangen, shousuushii, daisuushii, tsuuiisou, chinroutou, ryuuiisou, chuuren poutou, suukantsu,
-//                 tenhou, chiihou (and renhou, optional). Double-yakuman variants are marked on the entries.
-//   Detection:    canWin accepts all three shapes; MJ.winShape names the shape; MJ.detectYakuman lists every yakuman a winning hand holds (double flags included);
-//                 the table records both on S.result. Wins are allowed for any of them, whether it is a plain mahjong or a yakuman, with or without a riichi call.
+//   Yaku:         every standard yaku: riichi, double riichi, ippatsu, menzen tsumo, pinfu, tanyao, iipeikou, yakuhai (dragons, seat
+//                 and round wind), haitei, houtei, rinshan, chankan, sanshoku, ittsu, chanta, junchan, toitoi, sanankou, sanshoku
+//                 doukou, sankantsu, shousangen, honroutou, chiitoitsu, honitsu, chinitsu, ryanpeikou. A win needs at least one yaku;
+//                 dora never count as one.
+//   Yakuman:      kokushi musou, suuankou, daisangen, shousuushii, daisuushii, tsuuiisou, chinroutou, ryuuiisou, chuuren poutou,
+//                 suukantsu, tenhou, chiihou (and renhou, optional). Double-yakuman forms are marked on the entries.
+//   Points:       han from the yaku plus dora (indicator + 1), ura dora after riichi and kan dora; fu by the standard count
+//                 (20 base, 10 closed ron, 2 tsumo, sets, pair, wait; seven pairs 25; pinfu tsumo 20; open hands at least 30);
+//                 mangan and up by the usual limits. MJ.score returns the best reading of a hand.
 // Tile types: 0-8 characters (1-9), 9-17 circles, 18-26 bamboo, 27-30 winds (E S W N), 31-33 dragons (haku hatsu chun).
 (function (root) {
   var LABEL = ['一','二','三','四','五','六','七','八','九','一','二','三','四','五','六','七','八','九','1','2','3','4','5','6','7','8','9','東','南','西','北','白','發','中'];
@@ -4680,37 +4913,35 @@ function playTileClick() {
     tiles.forEach(function (t) { c[t]++; });
     return c;
   }
+  function asc(a, b) { return a - b; }
 
   // Can the counts be split into k sets (triplet or sequence) plus one pair?
   function canDecompose(c, sets, needPair) {
     var i = 0;
     while (i < 34 && c[i] === 0) i++;
     if (i === 34) return sets === 0 && !needPair;
-    // triplet
-    if (c[i] >= 3 && sets > 0) {
+    if (c[i] >= 3 && sets > 0) {                         // triplet
       c[i] -= 3; var ok = canDecompose(c, sets - 1, needPair); c[i] += 3; if (ok) return true;
     }
-    // sequence (suited tiles only)
-    var suited = i < 27 && (i % 9) <= 6;
+    var suited = i < 27 && (i % 9) <= 6;                 // sequence (suited tiles only)
     if (suited && sets > 0 && c[i + 1] > 0 && c[i + 2] > 0) {
       c[i]--; c[i + 1]--; c[i + 2]--;
       var ok2 = canDecompose(c, sets - 1, needPair);
       c[i]++; c[i + 1]++; c[i + 2]++;
       if (ok2) return true;
     }
-    // pair
-    if (needPair && c[i] >= 2) {
+    if (needPair && c[i] >= 2) {                         // pair
       c[i] -= 2; var ok3 = canDecompose(c, sets, false); c[i] += 2;
       if (ok3) return true;
     }
     return false;
   }
 
-  // A hand (concealed tiles only) wins when it forms the remaining sets plus one pair.
+  // A hand (concealed tiles only) is complete when it forms the remaining sets plus one pair, or seven pairs, or thirteen orphans.
   function canWin(hand, meldCount) {
     var sets = 4 - meldCount;
     if (hand.length !== sets * 3 + 2) return false;
-    if (meldCount === 0 && (isSevenPairs(hand) || isThirteenOrphans(hand))) return true;   // seven pairs and thirteen orphans are wins too (concealed only)
+    if (meldCount === 0 && (isSevenPairs(hand) || isThirteenOrphans(hand))) return true;
     return canDecompose(counts(hand), sets, true);
   }
 
@@ -4720,17 +4951,42 @@ function playTileClick() {
     return i >= 0;
   }
 
-  // Calls available to a player for a discard t from seat `from`.
+  // ---- tile groups ----
+  var TERMINALS = [0, 8, 9, 17, 18, 26], HONOURS = [27, 28, 29, 30, 31, 32, 33], ORPHANS = TERMINALS.concat(HONOURS);
+  var GREEN = [19, 20, 21, 23, 25, 32];                  // ryuuiisou: bamboo 2 3 4 6 8 and the green dragon (hatsu)
+  function isHonour(t) { return t >= 27; }
+  function isTerminal(t) { return t < 27 && (t % 9 === 0 || t % 9 === 8); }
+  function isYaochu(t) { return t >= 27 || t % 9 === 0 || t % 9 === 8; }
+  function isSimple(t) { return !isYaochu(t); }
+  // the dora is the tile after the indicator: 9 wraps to 1 in each suit, winds run E S W N E, dragons haku hatsu chun haku
+  function doraFrom(ind) {
+    if (ind < 27) return Math.floor(ind / 9) * 9 + (ind % 9 + 1) % 9;
+    if (ind <= 30) return 27 + (ind - 27 + 1) % 4;
+    return 31 + (ind - 31 + 1) % 3;
+  }
+  function isKan(m) { return m.type === 'kan' || m.type === 'ankan'; }
+  function closedHand(melds) { return (melds || []).every(function (m) { return m.type === 'ankan'; }); }
+  function meldTiles(m) {
+    if (m.type === 'chi') return [m.t, m.seq[0], m.seq[1]].sort(asc);
+    if (m.type === 'pon') return [m.t, m.t, m.t];
+    return [m.t, m.t, m.t, m.t];                         // kan (called or added) and ankan
+  }
+  function allTiles(hand, melds) {
+    var all = hand.slice();
+    (melds || []).forEach(function (m) { all.push.apply(all, meldTiles(m)); });
+    return all;
+  }
+
+  // Calls available to a player for a discard t from seat `from` (shape only; the table's turn flow adds the timing rules).
   function callOptions(hand, melds, t, player, from, ctx) {
     var opts = [];
     var n = hand.filter(function (x) { return x === t; }).length;
-    if (canWin(hand.concat([t]), melds.length) && hasYaku(hand.concat([t]), melds, ctx)) opts.push({ type: 'ron' });
+    var c2 = Object.assign({}, ctx || {}, { tsumo: false, winTile: t });
+    if (canWin(hand.concat([t]), melds.length) && hasYaku(hand.concat([t]), melds, c2)) opts.push({ type: 'ron' });
     if (n >= 3) opts.push({ type: 'kan' });
     if (n >= 2) opts.push({ type: 'pon' });
-    // chi: only from the player immediately before you in turn order
-    if ((from + 1) % 4 === player && t < 27) {
+    if ((from + 1) % 4 === player && t < 27) {           // chi: only from the player immediately before you in turn order
       var p = t % 9;
-      var base = t - p;
       var has = function (x) { return hand.indexOf(x) >= 0; };
       if (p >= 2 && has(t - 2) && has(t - 1)) opts.push({ type: 'chi', seq: [t - 2, t - 1] });
       if (p >= 1 && p <= 7 && has(t - 1) && has(t + 1)) opts.push({ type: 'chi', seq: [t - 1, t + 1] });
@@ -4739,29 +4995,7 @@ function playTileClick() {
     return opts;
   }
 
-  // Simple discard choice for AI: drop the tile with the fewest neighbours in hand.
-  function aiDiscard(hand) {
-    var c = counts(hand);
-    var best = hand[0], bestScore = 1e9;
-    hand.forEach(function (t) {
-      var s = c[t] * 2;
-      if (t < 27) {
-        var p = t % 9;
-        if (p > 0 && c[t - 1]) s += 1;
-        if (p < 8 && c[t + 1]) s += 1;
-        if (p > 1 && c[t - 2]) s += 0.5;
-        if (p < 7 && c[t + 2]) s += 0.5;
-      }
-      if (s < bestScore) { bestScore = s; best = t; }
-    });
-    return best;
-  }
-
-
-  // ---- the acceptable wins and yakuman, as data (tile types: 0-8 characters, 9-17 circles, 18-26 bamboo, 27-30 winds E S W N, 31-33 dragons haku hatsu chun) ----
-  var TERMINALS = [0, 8, 9, 17, 18, 26], HONOURS = [27, 28, 29, 30, 31, 32, 33], ORPHANS = TERMINALS.concat(HONOURS);
-  var GREEN = [19, 20, 21, 23, 25, 32];                 // ryuuiisou: bamboo 2 3 4 6 8 and the green dragon (hatsu)
-
+  // ---- the win shapes, the win methods, the yaku and the yakuman, as data ----
   var WIN_SHAPES = [
     { id: 'standard',   name: 'Standard hand',    jp: '通常形',   concealedOnly: false, built: true,  desc: 'Four sets (triplets or sequences; called sets count) and one pair.' },
     { id: 'chiitoitsu', name: 'Seven pairs',      jp: '七対子',   concealedOnly: true,  built: true,  desc: 'Seven different pairs, fully concealed. Four of one tile is not two pairs.' },
@@ -4770,21 +5004,57 @@ function playTileClick() {
 
   var WIN_METHODS = [
     { id: 'tsumo', name: 'Tsumo', jp: 'ツモ', desc: 'Complete the hand with your own draw.' },
-    { id: 'ron',   name: 'Ron',   jp: 'ロン', desc: 'Complete the hand on another player\u2019s discard.' },
+    { id: 'ron',   name: 'Ron',   jp: 'ロン', desc: 'Complete the hand on another player’s discard.' },
     { id: 'rinshan', name: 'Rinshan kaihou',  jp: '嶺上開花', desc: 'Win on the replacement tile drawn after declaring a kan.' },
     { id: 'chankan', name: 'Chankan',         jp: '搶槓',     desc: 'Win by ron on the tile another player adds to a pon to make a kan.' },
     { id: 'haitei',  name: 'Haitei raoyue',   jp: '海底摸月', desc: 'Tsumo on the very last tile of the live wall.' },
-    { id: 'houtei',  name: 'Houtei raoyui',   jp: '河底撈魚', desc: 'Ron on the very last discard of the game.' }
+    { id: 'houtei',  name: 'Houtei raoyui',   jp: '河底撈魚', desc: 'Ron on the very last discard of the hand.' }
   ];
 
-  // Yakuman. double:true marks the entries many tables score as double yakuman in their special form; optional:true means off unless the table turns it on.
+  // Yaku: han closed / han open (0 = closed hands only).
+  var YAKU = {
+    riichi:         { name: 'Riichi',             jp: '立直',       han: 1, open: 0 },
+    doubleRiichi:   { name: 'Double riichi',      jp: 'ダブル立直', han: 2, open: 0 },
+    ippatsu:        { name: 'Ippatsu',            jp: '一発',       han: 1, open: 0 },
+    menzenTsumo:    { name: 'Menzen tsumo',       jp: '門前清自摸和', han: 1, open: 0 },
+    pinfu:          { name: 'Pinfu',              jp: '平和',       han: 1, open: 0 },
+    tanyao:         { name: 'Tanyao',             jp: '断幺九',     han: 1, open: 1 },
+    iipeikou:       { name: 'Iipeikou',           jp: '一盃口',     han: 1, open: 0 },
+    haku:           { name: 'Yakuhai: haku',      jp: '役牌 白',    han: 1, open: 1 },
+    hatsu:          { name: 'Yakuhai: hatsu',     jp: '役牌 發',    han: 1, open: 1 },
+    chun:           { name: 'Yakuhai: chun',      jp: '役牌 中',    han: 1, open: 1 },
+    seatWind:       { name: 'Yakuhai: seat wind', jp: '自風牌',     han: 1, open: 1 },
+    roundWind:      { name: 'Yakuhai: round wind', jp: '場風牌',    han: 1, open: 1 },
+    haitei:         { name: 'Haitei raoyue',      jp: '海底摸月',   han: 1, open: 1 },
+    houtei:         { name: 'Houtei raoyui',      jp: '河底撈魚',   han: 1, open: 1 },
+    rinshan:        { name: 'Rinshan kaihou',     jp: '嶺上開花',   han: 1, open: 1 },
+    chankan:        { name: 'Chankan',            jp: '搶槓',       han: 1, open: 1 },
+    sanshoku:       { name: 'Sanshoku doujun',    jp: '三色同順',   han: 2, open: 1 },
+    ittsu:          { name: 'Ittsu',              jp: '一気通貫',   han: 2, open: 1 },
+    chanta:         { name: 'Chanta',             jp: '混全帯幺九', han: 2, open: 1 },
+    junchan:        { name: 'Junchan',            jp: '純全帯幺九', han: 3, open: 2 },
+    toitoi:         { name: 'Toitoi',             jp: '対々和',     han: 2, open: 2 },
+    sanankou:       { name: 'Sanankou',           jp: '三暗刻',     han: 2, open: 2 },
+    sanshokuDoukou: { name: 'Sanshoku doukou',    jp: '三色同刻',   han: 2, open: 2 },
+    sankantsu:      { name: 'Sankantsu',          jp: '三槓子',     han: 2, open: 2 },
+    shousangen:     { name: 'Shousangen',         jp: '小三元',     han: 2, open: 2 },
+    honroutou:      { name: 'Honroutou',          jp: '混老頭',     han: 2, open: 2 },
+    chiitoitsu:     { name: 'Chiitoitsu',         jp: '七対子',     han: 2, open: 0 },
+    honitsu:        { name: 'Honitsu',            jp: '混一色',     han: 3, open: 2 },
+    chinitsu:       { name: 'Chinitsu',           jp: '清一色',     han: 6, open: 5 },
+    ryanpeikou:     { name: 'Ryanpeikou',         jp: '二盃口',     han: 3, open: 0 },
+    dora:           { name: 'Dora',               jp: 'ドラ',       han: 1, open: 1 },
+    uraDora:        { name: 'Ura dora',           jp: '裏ドラ',     han: 1, open: 1 }
+  };
+
+  // Yakuman. double marks the forms many tables score as double yakuman; optional:true means off unless the table turns it on.
   var YAKUMAN = [
     { id: 'kokushi',    name: 'Kokushi musou',      jp: '国士無双', concealedOnly: true,  double: 'thirteen-sided wait', desc: 'Thirteen orphans: one of every terminal and honour plus a duplicate.' },
     { id: 'suuankou',   name: 'Suuankou',           jp: '四暗刻',   concealedOnly: true,  double: 'single (pair) wait',  desc: 'Four concealed triplets. A ron that completes a triplet makes it open, so it only counts on tsumo, or on a pair wait.' },
     { id: 'daisangen',  name: 'Daisangen',          jp: '大三元',   concealedOnly: false, double: false,                 desc: 'Triplets (or kans) of all three dragons: haku, hatsu and chun.' },
     { id: 'shousuushii', name: 'Shousuushii',       jp: '小四喜',   concealedOnly: false, double: false,                 desc: 'Little four winds: triplets of three winds and the pair is the fourth wind.' },
     { id: 'daisuushii', name: 'Daisuushii',         jp: '大四喜',   concealedOnly: false, double: true,                  desc: 'Big four winds: triplets (or kans) of all four winds.' },
-    { id: 'tsuuiisou',  name: 'Tsuuiisou',          jp: '字一色',   concealedOnly: false, double: false,                 desc: 'All honours: every tile is a wind or a dragon.' },
+    { id: 'tsuuiisou',  name: 'Tsuuiisou',          jp: '字一色',   concealedOnly: false, double: false,                 desc: 'All honours: every tile is a wind or a dragon (seven pairs of honours counts too).' },
     { id: 'chinroutou', name: 'Chinroutou',         jp: '清老頭',   concealedOnly: false, double: false,                 desc: 'All terminals: every tile is a 1 or a 9 of a suit.' },
     { id: 'ryuuiisou',  name: 'Ryuuiisou',          jp: '緑一色',   concealedOnly: false, double: false,                 desc: 'All green: only bamboo 2, 3, 4, 6, 8 and the green dragon (hatsu).' },
     { id: 'chuuren',    name: 'Chuuren poutou',     jp: '九蓮宝燈', concealedOnly: true,  double: 'nine-sided wait',     desc: 'Nine gates: 1112345678999 in one suit plus any one more tile of that suit.' },
@@ -4793,7 +5063,8 @@ function playTileClick() {
     { id: 'chiihou',    name: 'Chiihou',            jp: '地和',     concealedOnly: true,  double: false,                 desc: 'Earthly hand: a non-dealer wins on their very first draw, with no call having been made.' },
     { id: 'renhou',     name: 'Renhou',             jp: '人和',     concealedOnly: true,  double: false, optional: true, desc: 'Hand of man: a non-dealer wins by ron on a discard before their own first draw. Optional rule.' }
   ].map(function (y) { y.built = true; return y; });    // every yakuman is detected by MJ.detectYakuman
-  // ---- detection: win shapes and yakuman ----
+
+  // ---- detection: win shapes ----
   function isSevenPairs(hand) {                           // seven different pairs; four of one tile is not two pairs
     if (hand.length !== 14) return false;
     var c = counts(hand), pairs = 0;
@@ -4813,6 +5084,7 @@ function playTileClick() {
   // Every way the concealed tiles split into the remaining sets and a pair: [{ sets: [{type:'trip'|'seq', t}], pair }]
   function decompositions(hand, meldCount) {
     var out = [], c = counts(hand), cur = [];
+    if (hand.length !== (4 - meldCount) * 3 + 2) return out;
     (function rec(sets, needPair, pair) {
       var i = 0; while (i < 34 && c[i] === 0) i++;
       if (i === 34) { if (sets === 0 && !needPair) out.push({ sets: cur.slice(), pair: pair }); return; }
@@ -4824,108 +5096,327 @@ function playTileClick() {
   }
   function winShape(hand, meldCount) {                    // 'kokushi' | 'chiitoitsu' | 'standard' | null
     if (meldCount === 0 && isThirteenOrphans(hand)) return 'kokushi';
+    if (hand.length === (4 - meldCount) * 3 + 2 && canDecompose(counts(hand), 4 - meldCount, true)) return 'standard';
     if (meldCount === 0 && isSevenPairs(hand)) return 'chiitoitsu';
-    return hand.length === (4 - meldCount) * 3 + 2 && canDecompose(counts(hand), 4 - meldCount, true) ? 'standard' : null;
+    return null;
   }
-  // hand: the winning concealed tiles, winning tile included. melds: [{type:'pon'|'kan'|'chi', t, seq?}] (called sets are open).
-  // ctx: { tsumo, winTile, dealer, firstDraw, noCalls, renhou, firstRon }. Returns [{ id, name, jp, double }] for every yakuman the hand holds.
+
+  // ---- yakuman ----
+  // hand: the winning concealed tiles, winning tile included. melds: [{type:'pon'|'kan'|'ankan'|'chi', t, seq?}] (ankan stays concealed).
+  // ctx: { tsumo, winTile, tenhou, chiihou, renhou } (older callers: { dealer, firstDraw, noCalls, firstRon }).
+  // Returns [{ id, name, jp, double }] for every yakuman the hand holds.
   function detectYakuman(hand, melds, ctx) {
     ctx = ctx || {}; melds = melds || [];
-    var found = {}, order = [], wt = ctx.winTile, concealed = melds.length === 0, c = counts(hand);
+    var found = {}, order = [], wt = ctx.winTile, closed = closedHand(melds), noMelds = melds.length === 0, c = counts(hand);
     function add(id, dbl) { if (!found[id]) { found[id] = { id: id, double: !!dbl }; order.push(id); } else if (dbl) found[id].double = true; }
-    var all = hand.slice();
-    melds.forEach(function (m) {
-      if (m.type === 'pon') all.push(m.t, m.t, m.t);
-      else if (m.type === 'kan') all.push(m.t, m.t, m.t, m.t);
-      else if (m.type === 'chi') all.push(m.t, m.seq[0], m.seq[1]);
-    });
-    // thirteen orphans (double on the thirteen-sided wait: the winning tile is the duplicate)
-    if (concealed && isThirteenOrphans(hand)) add('kokushi', wt !== undefined && c[wt] === 2);
-    // nine gates (double on the nine-sided wait: the winning tile is the extra one)
-    if (concealed && hand[0] < 27) {
-      var suit = Math.floor(hand[0] / 9), base = [3, 1, 1, 1, 1, 1, 1, 1, 3], ok = hand.every(function (x) { return Math.floor(x / 9) === suit && x < 27; }), extra = -1;
+    var all = allTiles(hand, melds);
+    if (noMelds && isThirteenOrphans(hand)) add('kokushi', wt !== undefined && c[wt] === 2);   // double on the thirteen-sided wait
+    if (noMelds && hand.length === 14 && hand[0] < 27) {   // nine gates (double on the nine-sided wait: the winning tile is the extra one)
+      var suit = Math.floor(hand[0] / 9), base = [3, 1, 1, 1, 1, 1, 1, 1, 3], ok = hand.every(function (x) { return x < 27 && Math.floor(x / 9) === suit; }), extra = -1;
       for (var k = 0; ok && k < 9; k++) { var d = c[suit * 9 + k] - base[k]; if (d < 0 || d > 1) ok = false; else if (d === 1) { if (extra >= 0) ok = false; extra = k; } }
       if (ok && extra >= 0) add('chuuren', wt !== undefined && wt === suit * 9 + extra);
     }
-    var decs = decompositions(hand, melds.length);
+    var decs = decompositions(hand, melds.length), seven = noMelds && isSevenPairs(hand);
+    if ((decs.length || seven) && all.every(isHonour)) add('tsuuiisou');
     if (decs.length) {                                    // the shapes below need four sets and a pair
-      if (all.every(function (x) { return x >= 27; })) add('tsuuiisou');
-      if (all.every(function (x) { return TERMINALS.indexOf(x) >= 0; })) add('chinroutou');
+      if (all.every(isTerminal)) add('chinroutou');
       if (all.every(function (x) { return GREEN.indexOf(x) >= 0; })) add('ryuuiisou');
-      if (melds.filter(function (m) { return m.type === 'kan'; }).length === 4) add('suukantsu');
+      if (melds.filter(isKan).length === 4) add('suukantsu');
       decs.forEach(function (dc) {
         var trips = dc.sets.filter(function (s) { return s.type === 'trip'; }).map(function (s) { return s.t; });
-        melds.forEach(function (m) { if (m.type === 'pon' || m.type === 'kan') trips.push(m.t); });
+        melds.forEach(function (m) { if (m.type !== 'chi') trips.push(m.t); });
         if ([31, 32, 33].every(function (x) { return trips.indexOf(x) >= 0; })) add('daisangen');
         var winds = trips.filter(function (x) { return x >= 27 && x <= 30; }).length;
         if (winds === 4) add('daisuushii', true);
         else if (winds === 3 && dc.pair >= 27 && dc.pair <= 30) add('shousuushii');
-        if (concealed && dc.sets.every(function (s) { return s.type === 'trip'; })) {        // four concealed triplets
-          if (ctx.tsumo || wt === undefined) add('suuankou', wt !== undefined && dc.pair === wt);
-          else if (dc.pair === wt) add('suuankou', true);                                    // a ron only keeps them concealed on the pair wait
+        if (closed && dc.sets.every(function (s) { return s.type === 'trip'; })) {          // four concealed triplets (closed kans count)
+          var tanki = wt !== undefined && dc.pair === wt;
+          if (ctx.tsumo || wt === undefined) add('suuankou', tanki);
+          else if (tanki) add('suuankou', true);                                              // a ron only keeps them concealed on the pair wait
         }
       });
     }
-    if (ctx.tsumo && ctx.firstDraw && ctx.noCalls) add(ctx.dealer ? 'tenhou' : 'chiihou');
-    if (ctx.renhou && !ctx.tsumo && !ctx.dealer && ctx.firstRon && ctx.noCalls) add('renhou');
+    if (ctx.tenhou) add('tenhou');
+    else if (ctx.chiihou) add('chiihou');
+    else if (ctx.tsumo && ctx.firstDraw && ctx.noCalls) add(ctx.dealer ? 'tenhou' : 'chiihou');
+    if (ctx.renhou && !ctx.tsumo && (ctx.renhouOk || (!ctx.dealer && ctx.firstRon && ctx.noCalls))) add('renhou');
     return order.map(function (id) {
       var y = YAKUMAN.filter(function (z) { return z.id === id; })[0];
       return { id: id, name: y.name, jp: y.jp, double: found[id].double };
     });
   }
-  // A win needs at least one yaku (riichi-style rules). ctx: { tsumo, riichi, seatWind, roundWind, special } where special means a
-  // circumstance that is itself a yaku (haitei, houtei, rinshan, chankan). Covers riichi, menzen tsumo, tanyao, yakuhai, toitoi,
-  // honitsu and chinitsu, honours only, chiitoitsu, and the yakuman; scoring and the other yaku (pinfu, sanshoku, ...) are not built.
-  function hasYaku(hand, melds, ctx) {
-    ctx = ctx || {}; melds = melds || [];
-    if (ctx.riichi || ctx.special) return true;
-    if (ctx.tsumo && melds.every(function (m) { return m.type === 'ankan'; })) return true;   // menzen tsumo
-    if (melds.length === 0 && (isSevenPairs(hand) || isThirteenOrphans(hand))) return true;    // chiitoitsu, kokushi
-    if (detectYakuman(hand, melds, { tsumo: !!ctx.tsumo }).length) return true;               // any yakuman
-    var all = hand.slice();
-    melds.forEach(function (m) {
-      if (m.type === 'chi') all.push(m.t, m.seq[0], m.seq[1]);
-      else if (m.type === 'kan' || m.type === 'ankan') all.push(m.t, m.t, m.t, m.t);
-      else all.push(m.t, m.t, m.t);
-    });
-    if (all.every(function (x) { return x < 27 && x % 9 >= 1 && x % 9 <= 7; })) return true;   // tanyao: simples only
-    var c = counts(all);
-    var yakuhai = [31, 32, 33];                                                                // dragons, the seat wind, the round wind
-    if (ctx.seatWind !== undefined) yakuhai.push(ctx.seatWind);
-    if (ctx.roundWind !== undefined) yakuhai.push(ctx.roundWind);
-    if (yakuhai.some(function (t) { return c[t] >= 3; })) return true;
-    var suits = {};
-    all.forEach(function (x) { if (x < 27) suits[Math.floor(x / 9)] = true; });
-    if (Object.keys(suits).length <= 1) return true;                                           // honitsu, chinitsu, honours only
-    if (melds.every(function (m) { return m.type !== 'chi'; }) && decompositions(hand, melds.length).some(function (dc) {   // toitoi
-      return dc.sets.every(function (s) { return s.type === 'trip'; });
-    })) return true;
-    return false;
+
+  // ---- yaku, fu and points ----
+  function yakuEntry(id, han) { var y = YAKU[id]; return { id: id, name: y.name, jp: y.jp, han: han }; }
+  function basePoints(han, fu) {
+    if (han >= 13) return { base: 8000, limit: 'Kazoe yakuman' };
+    if (han >= 11) return { base: 6000, limit: 'Sanbaiman' };
+    if (han >= 8) return { base: 4000, limit: 'Baiman' };
+    if (han >= 6) return { base: 3000, limit: 'Haneman' };
+    var b = fu * Math.pow(2, han + 2);
+    if (han >= 5 || b >= 2000) return { base: 2000, limit: 'Mangan' };
+    return { base: b, limit: '' };
   }
+  function countDora(all, inds) {
+    var n = 0;
+    (inds || []).forEach(function (ind) { var d = doraFrom(ind); all.forEach(function (x) { if (x === d) n++; }); });
+    return n;
+  }
+  // the yaku that do not depend on how the hand splits (situational ones and the whole-hand colour and terminal ones)
+  function commonYaku(all, closed, ctx, add) {
+    if (ctx.doubleRiichi) add('doubleRiichi', 2); else if (ctx.riichi) add('riichi', 1);
+    if (ctx.ippatsu && (ctx.riichi || ctx.doubleRiichi)) add('ippatsu', 1);
+    if (closed && ctx.tsumo) add('menzenTsumo', 1);
+    if (ctx.haitei && ctx.tsumo && !ctx.rinshan) add('haitei', 1);
+    if (ctx.houtei && !ctx.tsumo) add('houtei', 1);
+    if (ctx.rinshan && ctx.tsumo) add('rinshan', 1);
+    if (ctx.chankan && !ctx.tsumo) add('chankan', 1);
+    if (all.every(isSimple)) add('tanyao', 1);
+    var suits = {}, honours = false;
+    all.forEach(function (x) { if (x < 27) suits[Math.floor(x / 9)] = true; else honours = true; });
+    var nSuits = Object.keys(suits).length;
+    if (nSuits === 1 && honours) add('honitsu', closed ? 3 : 2);
+    else if (nSuits === 1) add('chinitsu', closed ? 6 : 5);
+  }
+  function finish(yaku, all, ctx, fu, shape) {
+    var yakuHan = yaku.reduce(function (s, y) { return s + y.han; }, 0);
+    if (!yakuHan) return null;                            // no yaku: not a win (dora alone never count)
+    var dora = countDora(all, ctx.doraInd), ura = (ctx.riichi || ctx.doubleRiichi) ? countDora(all, ctx.uraInd) : 0;
+    var list = yaku.slice();
+    if (dora) list.push(yakuEntry('dora', dora));
+    if (ura) list.push(yakuEntry('uraDora', ura));
+    var han = yakuHan + dora + ura, bp = basePoints(han, fu);
+    return { yaku: list, yakuman: [], han: han, yakuHan: yakuHan, fu: fu, dora: dora, ura: ura, base: bp.base, limit: bp.limit, shape: shape };
+  }
+  function scoreSevenPairs(hand, ctx) {
+    var yaku = [], all = hand.slice();
+    function add(id, han) { yaku.push(yakuEntry(id, han)); }
+    add('chiitoitsu', 2);
+    commonYaku(all, true, ctx, add);
+    if (all.every(isYaochu)) add('honroutou', 2);
+    return finish(yaku, all, ctx, 25, 'chiitoitsu');
+  }
+  // one reading of a standard hand: dc = the concealed sets and pair, slot = the set (or the pair) the winning tile completed
+  function scoreStandard(hand, melds, ctx, dc, slot) {
+    var closed = closedHand(melds), all = allTiles(hand, melds), wt = ctx.winTile;
+    var groups = dc.sets.map(function (s, i) {
+      return { kind: s.type, t: s.t, open: false, kan: false, concealed: !(slot && slot.kind === 'set' && slot.i === i && !ctx.tsumo && s.type === 'trip') };
+    });
+    melds.forEach(function (m) {
+      var low = m.type === 'chi' ? Math.min(m.t, m.seq[0], m.seq[1]) : m.t;
+      groups.push({ kind: m.type === 'chi' ? 'seq' : 'trip', t: low, open: m.type !== 'ankan', kan: isKan(m), concealed: m.type === 'ankan' });
+    });
+    var pair = dc.pair, seqs = groups.filter(function (g) { return g.kind === 'seq'; }), trips = groups.filter(function (g) { return g.kind === 'trip'; });
+    var wait = 'none';
+    if (slot && slot.kind === 'pair') wait = 'tanki';
+    else if (slot) {
+      var s = dc.sets[slot.i];
+      if (s.type === 'trip') wait = 'shanpon';
+      else if (wt === s.t + 1) wait = 'kanchan';
+      else if ((wt === s.t && s.t % 9 === 6) || (wt === s.t + 2 && s.t % 9 === 0)) wait = 'penchan';
+      else wait = 'ryanmen';
+    }
+    var valuePair = pair >= 31 || pair === ctx.seatWind || pair === ctx.roundWind;
+    var yaku = [];
+    function add(id, han) { yaku.push(yakuEntry(id, han)); }
+    commonYaku(all, closed, ctx, add);
+    var pinfu = closed && melds.length === 0 && seqs.length === 4 && !valuePair && wait === 'ryanmen';
+    if (pinfu) add('pinfu', 1);
+    if (closed) {                                         // iipeikou / ryanpeikou: identical concealed sequences
+      var sc = {}, pairsOfSeq = 0;
+      dc.sets.forEach(function (x) { if (x.type === 'seq') sc[x.t] = (sc[x.t] || 0) + 1; });
+      Object.keys(sc).forEach(function (k) { pairsOfSeq += Math.floor(sc[k] / 2); });
+      if (pairsOfSeq >= 2) add('ryanpeikou', 3); else if (pairsOfSeq === 1) add('iipeikou', 1);
+    }
+    trips.forEach(function (g) {                          // yakuhai: dragons, the seat wind, the round wind (a double wind counts twice)
+      if (g.t === 31) add('haku', 1); else if (g.t === 32) add('hatsu', 1); else if (g.t === 33) add('chun', 1);
+      if (g.t === ctx.seatWind) add('seatWind', 1);
+      if (g.t === ctx.roundWind) add('roundWind', 1);
+    });
+    var seqStarts = seqs.map(function (g) { return g.t; }), tripTypes = trips.map(function (g) { return g.t; });
+    for (var n = 0; n < 7; n++) if ([n, 9 + n, 18 + n].every(function (x) { return seqStarts.indexOf(x) >= 0; })) { add('sanshoku', closed ? 2 : 1); break; }
+    for (var su = 0; su < 3; su++) if ([0, 3, 6].every(function (o) { return seqStarts.indexOf(su * 9 + o) >= 0; })) { add('ittsu', closed ? 2 : 1); break; }
+    var groupHasYaochu = function (g) { return g.kind === 'seq' ? (g.t % 9 === 0 || g.t % 9 === 6) : isYaochu(g.t); };
+    if (seqs.length && groups.every(groupHasYaochu) && isYaochu(pair)) {
+      var anyHonour = groups.some(function (g) { return g.kind === 'trip' && g.t >= 27; }) || pair >= 27;
+      if (anyHonour) add('chanta', closed ? 2 : 1); else add('junchan', closed ? 3 : 2);
+    }
+    if (trips.length === 4) add('toitoi', 2);
+    if (trips.filter(function (g) { return g.concealed; }).length === 3) add('sanankou', 2);
+    for (var n2 = 0; n2 < 9; n2++) if ([n2, 9 + n2, 18 + n2].every(function (x) { return tripTypes.indexOf(x) >= 0; })) { add('sanshokuDoukou', 2); break; }
+    if (groups.filter(function (g) { return g.kan; }).length === 3) add('sankantsu', 2);
+    if (tripTypes.filter(function (x) { return x >= 31; }).length === 2 && pair >= 31) add('shousangen', 2);
+    if (!seqs.length && all.every(isYaochu)) add('honroutou', 2);
+    // fu
+    var fu;
+    if (pinfu && ctx.tsumo) fu = 20;
+    else {
+      fu = 20;
+      if (closed && !ctx.tsumo) fu += 10;                 // closed ron
+      if (ctx.tsumo) fu += 2;
+      trips.forEach(function (g) { var f = isYaochu(g.t) ? 4 : 2; if (g.concealed) f *= 2; if (g.kan) f *= 4; fu += f; });
+      if (pair >= 31) fu += 2;
+      if (pair === ctx.seatWind) fu += 2;
+      if (pair === ctx.roundWind) fu += 2;
+      if (wait === 'tanki' || wait === 'kanchan' || wait === 'penchan') fu += 2;
+      fu = Math.ceil(fu / 10) * 10;
+      if (fu < 30) fu = 30;                               // an open hand with no fu still scores 30
+    }
+    var r = finish(yaku, all, ctx, fu, 'standard');
+    if (r) r.wait = wait;
+    return r;
+  }
+  // The best reading of a winning hand. hand: concealed tiles with the winning tile; melds as above.
+  // ctx: { tsumo, winTile, seatWind, roundWind (tile types 27-30), riichi, doubleRiichi, ippatsu, haitei, houtei, rinshan, chankan,
+  //        tenhou, chiihou, renhou, doraInd: [indicator tiles], uraInd: [ura indicator tiles] }
+  // Returns null when the hand is not complete or has no yaku, otherwise
+  // { yaku: [{id, name, jp, han}], yakuman: [{id, name, jp, double}], han, fu, dora, ura, base, limit, shape, wait }.
+  function score(hand, melds, ctx) {
+    ctx = ctx || {}; melds = melds || [];
+    var shape = winShape(hand, melds.length);
+    if (!shape) return null;
+    var ym = detectYakuman(hand, melds, ctx);
+    if (ym.length) {
+      var mult = ym.reduce(function (s, y) { return s + (y.double ? 2 : 1); }, 0);
+      return { yaku: [], yakuman: ym, han: 13 * mult, yakuHan: 13 * mult, fu: 0, dora: 0, ura: 0, base: 8000 * mult, limit: mult > 1 ? mult + 'x yakuman' : 'Yakuman', shape: shape, wait: '' };
+    }
+    var best = null;
+    function consider(r) {
+      if (!r) return;
+      if (!best || r.base > best.base || (r.base === best.base && (r.han > best.han || (r.han === best.han && r.fu > best.fu)))) best = r;
+    }
+    if (melds.length === 0 && isSevenPairs(hand)) consider(scoreSevenPairs(hand, ctx));
+    var wt = ctx.winTile;
+    decompositions(hand, melds.length).forEach(function (dc) {
+      var slots = [];
+      if (wt !== undefined && wt !== null) {
+        if (dc.pair === wt) slots.push({ kind: 'pair' });
+        dc.sets.forEach(function (s, i) { if (s.type === 'trip' ? s.t === wt : (wt >= s.t && wt <= s.t + 2)) slots.push({ kind: 'set', i: i }); });
+      }
+      if (!slots.length) slots.push(null);
+      slots.forEach(function (slot) { consider(scoreStandard(hand, melds, ctx, dc, slot)); });
+    });
+    return best;
+  }
+  // A win needs at least one yaku: true when MJ.score finds one.
+  function hasYaku(hand, melds, ctx) { return !!score(hand, melds || [], ctx || {}); }
+
+  // ---- shanten: how many tiles from tenpai (0 = tenpai, -1 = complete) ----
+  // Each suit (and the honours) is split on its own into sets (m), partial sets (t) and maybe the pair (p); only the splits no
+  // other split beats are kept (more sets, and as many blocks), cached by the suit's counts. The suits are then combined.
+  var groupCache = {}, groupCacheSize = 0;
+  function groupOptions(c, off, len, runs) {
+    var key = runs ? 1 : 2;
+    for (var k = 0; k < len; k++) key = key * 5 + c[off + k];
+    var hit = groupCache[key]; if (hit) return hit;
+    var a = c.slice(off, off + len), out = [];
+    function keep(m, t, p) {
+      for (var i = 0; i < out.length; i++) { var o = out[i]; if (o.p === p && o.m >= m && o.m + o.t >= m + t) return; }
+      out = out.filter(function (o) { return !(o.p === p && m >= o.m && m + t >= o.m + o.t); });
+      out.push({ m: m, t: t, p: p });
+    }
+    (function dfs(i, m, t, p) {
+      while (i < len && a[i] === 0) i++;
+      if (i >= len) { keep(m, t, p); return; }
+      if (a[i] >= 3) { a[i] -= 3; dfs(i, m + 1, t, p); a[i] += 3; }
+      if (runs && i <= len - 3 && a[i + 1] && a[i + 2]) { a[i]--; a[i + 1]--; a[i + 2]--; dfs(i, m + 1, t, p); a[i]++; a[i + 1]++; a[i + 2]++; }
+      if (a[i] >= 2) {
+        if (!p) { a[i] -= 2; dfs(i, m, t, 1); a[i] += 2; }
+        a[i] -= 2; dfs(i, m, t + 1, p); a[i] += 2;
+      }
+      if (runs && i <= len - 2 && a[i + 1]) { a[i]--; a[i + 1]--; dfs(i, m, t + 1, p); a[i]++; a[i + 1]++; }
+      if (runs && i <= len - 3 && a[i + 2]) { a[i]--; a[i + 2]--; dfs(i, m, t + 1, p); a[i]++; a[i + 2]++; }
+      a[i]--; dfs(i, m, t, p); a[i]++;
+    })(0, 0, 0, 0);
+    if (groupCacheSize > 60000) { groupCache = {}; groupCacheSize = 0; }
+    groupCache[key] = out; groupCacheSize++;
+    return out;
+  }
+  function shantenStandard(hand, meldCount) {
+    var c = counts(hand), best = 8;
+    var parts = [groupOptions(c, 0, 9, true), groupOptions(c, 9, 9, true), groupOptions(c, 18, 9, true), groupOptions(c, 27, 7, false)];
+    (function rec(k, m, t, p) {
+      if (k === 4) { var M = m + meldCount, s = 8 - 2 * M - Math.min(t, Math.max(0, 4 - M)) - p; if (s < best) best = s; return; }
+      var opts = parts[k];
+      for (var i = 0; i < opts.length; i++) { var o = opts[i]; if (p && o.p) continue; rec(k + 1, m + o.m, t + o.t, p || o.p); }
+    })(0, 0, 0, 0);
+    return best;
+  }
+  function shantenSevenPairs(hand) {
+    if (hand.length < 13) return 99;
+    var c = counts(hand), pairs = 0, kinds = 0;
+    for (var i = 0; i < 34; i++) { if (c[i]) kinds++; if (c[i] >= 2) pairs++; }
+    return 6 - pairs + Math.max(0, 7 - kinds);
+  }
+  function shantenOrphans(hand) {
+    if (hand.length < 13) return 99;
+    var c = counts(hand), kinds = 0, pair = 0;
+    ORPHANS.forEach(function (t) { if (c[t]) kinds++; if (c[t] >= 2) pair = 1; });
+    return 13 - kinds - pair;
+  }
+  function shanten(hand, meldCount) {
+    var s = shantenStandard(hand, meldCount);
+    if (meldCount === 0) s = Math.min(s, shantenSevenPairs(hand), shantenOrphans(hand));
+    return s;
+  }
+  // the tile types that complete a 13-tile (or 10, 7, 4, 1) hand, by shape
+  function waitsOf(hand, meldCount) {
+    var out = [];
+    for (var t = 0; t < 34; t++) if (canWin(hand.concat([t]), meldCount)) out.push(t);
+    return out;
+  }
+
+  // Simple discard choice (kept for older callers): drop the tile with the fewest neighbours in hand.
+  function aiDiscard(hand) {
+    var c = counts(hand);
+    var best = hand[0], bestScore = 1e9;
+    hand.forEach(function (t) {
+      var s = c[t] * 2;
+      if (t < 27) {
+        var p = t % 9;
+        if (p > 0 && c[t - 1]) s += 1;
+        if (p < 8 && c[t + 1]) s += 1;
+        if (p > 1 && c[t - 2]) s += 0.5;
+        if (p < 7 && c[t + 2]) s += 0.5;
+      }
+      if (s < bestScore) { bestScore = s; best = t; }
+    });
+    return best;
+  }
+
   root.MJ = { LABEL: LABEL, SUIT: SUIT, newWall: newWall, canWin: canWin, hasYaku: hasYaku, callOptions: callOptions, aiDiscard: aiDiscard, removeOne: removeOne, counts: counts,
     isSevenPairs: isSevenPairs, isThirteenOrphans: isThirteenOrphans, decompositions: decompositions, winShape: winShape, detectYakuman: detectYakuman,
-    WIN_SHAPES: WIN_SHAPES, WIN_METHODS: WIN_METHODS, YAKUMAN: YAKUMAN, TERMINALS: TERMINALS, HONOURS: HONOURS, ORPHANS: ORPHANS, GREEN: GREEN };
+    score: score, basePoints: basePoints, doraFrom: doraFrom, shanten: shanten, waitsOf: waitsOf, meldTiles: meldTiles, allTiles: allTiles, closedHand: closedHand,
+    isYaochu: isYaochu, isSimple: isSimple, isTerminal: isTerminal, isHonour: isHonour,
+    WIN_SHAPES: WIN_SHAPES, WIN_METHODS: WIN_METHODS, YAKU: YAKU, YAKUMAN: YAKUMAN, TERMINALS: TERMINALS, HONOURS: HONOURS, ORPHANS: ORPHANS, GREEN: GREEN };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
 <script>
-// Turn flow for the riichi-style engine. Seat 0 is the dealer. `human` is the seat waiting for input (-1 for none).
+// Turn flow for the riichi engine. `humans` are the seats that wait for input; every other seat is played by the engine.
+// A game (hanchan) is the East round and the South round; MJG.nextHandOpts moves the dealer, the honba and the riichi sticks on.
 (function (root) {
   var MJ = root.MJ;
+  var ROUNDS = 2;                                        // East and South
+  var START_POINTS = 25000;
 
   function isH(S, seat) { return S.humans.indexOf(seat) >= 0; }
-  // the table's own shuffle, read back: wallTypes is the wall in draw order (136 face types 0-33), and
-  // hand is seat 0's dealt tiles. Seat 0's deal positions get the hand, the rest of the wall keeps the same tiles.
-  // splits the wall into the live wall and the dead wall (the seven stacks at East's top-left end, in draw order)
+  function four(v) { return [v, v, v, v]; }
+  function up100(x) { return Math.ceil(x / 100) * 100; }
+
+  // splits the wall into the live wall and the dead wall (the fourteen tiles the table names in deadJx, in their order:
+  // the two rinshan stacks first, then the stack holding the dora indicator, then the kan dora stacks)
   function splitWall(opts, rand, dealer) {
     var W = opts.wallTypes ? arrangeWall(opts.wallTypes, opts.humanHand, dealer) : MJ.newWall(rand);
     var dj = opts.deadJx || [];
-    if (!dj.length) return { live: W.slice(), dead: [] };
+    if (!dj.length) for (var k = W.length - 14; k < W.length; k++) dj.push(k);   // no table: the last fourteen tiles are the dead wall
     return {
       live: W.filter(function (_, j) { return dj.indexOf(j) < 0; }),
       dead: dj.map(function (j) { return W[j]; })
     };
   }
+  // the table's own shuffle, read back: wallTypes is the wall in draw order (136 face types 0-33), and
+  // hand is seat 0's dealt tiles. Seat 0's deal positions get the hand, the rest of the wall keeps the same tiles.
   function arrangeWall(wallTypes, hand, dealer) {
     var W = wallTypes.slice();
     if (!hand || !hand.length) return W;
@@ -4943,105 +5434,186 @@ function playTileClick() {
     return W;
   }
 
+  // opts: { humans, dealer, roundWind (0 East, 1 South), honba, sticks, points, handNo, startDealer, wallTypes, humanHand, deadJx, rand, renhou }
   function newGame(opts) {
     opts = opts || {};
     var rand = opts.rand || Math.random;
-    // the dealer is picked at random each game, and the arrow spins to pick the round wind
     var dealer = opts.dealer !== undefined ? opts.dealer : Math.floor(rand() * 4);
-    var roundWind = Math.floor(rand() * 4);
+    var humans = opts.humans || [opts.human === undefined ? 0 : opts.human];
     var S = {
-      wall: [],   // filled just below: the live wall, in the order tiles are drawn (each stack's top, then its bottom)
-      hands: [[], [], [], []], melds: [[], [], [], []], discards: [[], [], [], []], riichi: [false, false, false, false],
-      dealer: dealer, roundWind: roundWind, seatWind: [0, 1, 2, 3].map(function (s) { return 27 + (s - dealer + 4) % 4; }),
-      turn: dealer, phase: 'discard', queue: [], over: false, result: null, humans: opts.humans || [opts.human === undefined ? 0 : opts.human], human: (opts.humans || [opts.human === undefined ? 0 : opts.human])[0],
-      last: null, canTsumo: false, rand: rand, points: [25000, 25000, 25000, 25000],   // each seat's points (the draw payments move them)
-      drawn: [0, 0, 0, 0], lastDraw: [null, null, null, null], called: false, rinshanPending: false, renhou: !!opts.renhou   // tenhou/chiihou/renhou need each seat's draw count and whether anyone has called
+      wall: [], hands: [[], [], [], []], melds: [[], [], [], []], discards: [[], [], [], []], river: [[], [], [], []],
+      riichi: four(false), doubleRiichi: four(false), ippatsu: four(false), riichiAt: four(-1), safeAfter: [[], [], [], []],
+      furitenTemp: four(false), furitenRiichi: four(false), kuikae: four(null), justCalled: four(false),
+      dealer: dealer, roundWind: opts.roundWind || 0, seatWind: [0, 1, 2, 3].map(function (s) { return 27 + (s - dealer + 4) % 4; }),
+      turn: dealer, phase: 'discard', queue: [], over: false, result: null, humans: humans, human: humans[0],
+      last: null, canTsumo: false, rinshanPending: false, rand: rand,
+      points: (opts.points || four(START_POINTS)).slice(), sticks: opts.sticks || 0, honba: opts.honba || 0,
+      handNo: opts.handNo || 1, startDealer: opts.startDealer !== undefined ? opts.startDealer : dealer,
+      drawn: four(0), nDisc: four(0), lastDraw: four(null), called: false, renhou: !!opts.renhou,
+      kanCount: 0, rinshanTaken: 0, tailMoved: 0, doraInd: [], deadAll: [], pendingRiichi: -1
     };
-    var split = splitWall(opts, rand, dealer);   // the dead wall is kept back for kan replacements, taken in order from its first stack
-    S.wall = split.live.reverse(); S.dead = split.dead;
-    // deal 13 each, then the dealer draws the 14th
-    var order = [0, 1, 2, 3].map(function (i) { return (dealer + i) % 4; });   // East first, then clockwise
-    for (var r = 0; r < 3; r++) order.forEach(function (sp) { for (var j = 0; j < 4; j++) S.hands[sp].push(S.wall.pop()); });   // four at a time, three rounds
-    order.forEach(function (sp) { S.hands[sp].push(S.wall.pop()); });   // the 13th tile each, then East's extra tile below
+    var split = splitWall(opts, rand, dealer);
+    S.wall = split.live.reverse(); S.dead = split.dead; S.deadAll = split.dead.slice();
+    if (S.deadAll.length >= 5) S.doraInd.push(S.deadAll[4]);   // the dora indicator: the top tile of the dead wall's third stack
+    // deal 13 each, four at a time for three rounds, then one each; the dealer's 14th tile is the first draw
+    var order = [0, 1, 2, 3].map(function (i) { return (dealer + i) % 4; });
+    for (var r = 0; r < 3; r++) order.forEach(function (sp) { for (var j = 0; j < 4; j++) S.hands[sp].push(S.wall.pop()); });
+    order.forEach(function (sp) { S.hands[sp].push(S.wall.pop()); });
     startTurn(S);
     advance(S);
     return S;
   }
 
-  // tenpai: one more tile would complete the hand's shape (a yaku is not needed to be waiting)
-  function isTenpai(hand, melds) {
-    for (var t = 0; t < 34; t++) if (MJ.canWin(hand.concat([t]), melds.length)) return true;
-    return false;
+  // ---- reading the state ----
+  function waits(S, p) { return MJ.waitsOf(S.hands[p], S.melds[p].length); }
+  // waits that can really come: a wait on a tile whose four copies are all in your own hand (karaten) does not count
+  function liveWaits(hand, melds) {
+    var w = MJ.waitsOf(hand, melds.length), own = MJ.counts(MJ.allTiles(hand, melds));
+    return w.filter(function (t) { return own[t] < 4; });
   }
-  // the exhaustive draw (ryuukyoku): the seats that are tenpai share a 3000 pool paid by the seats that are not (noten).
-  // Nobody tenpai, or everybody tenpai, means no payment.
-  function exhaustedResult(S) {
-    var tenpai = [0, 1, 2, 3].filter(function (p) { return isTenpai(S.hands[p], S.melds[p]); });
-    var n = tenpai.length, delta = [0, 0, 0, 0];
-    if (n > 0 && n < 4) {
-      var perNoten = 3000 / (4 - n);   // what each noten seat pays in total, split among the tenpai seats
-      [0, 1, 2, 3].forEach(function (p) {
-        if (tenpai.indexOf(p) >= 0) return;
-        delta[p] -= perNoten;
-        tenpai.forEach(function (q) { delta[q] += perNoten / n; });
-      });
-    }
-    delta.forEach(function (d, p) { S.points[p] += d; });
-    return { type: 'exhausted', tenpai: tenpai, delta: delta };
+  function uraInds(S) { var out = []; for (var i = 0; i < S.doraInd.length; i++) if (S.deadAll[5 + 2 * i] !== undefined) out.push(S.deadAll[5 + 2 * i]); return out; }
+  function winCtx(S, p, tsumo, winTile, how) {
+    var firstGo = S.nDisc[p] === 0 && !S.called;
+    return {
+      tsumo: tsumo, winTile: winTile === null ? undefined : winTile, seatWind: S.seatWind[p], roundWind: 27 + S.roundWind,
+      riichi: S.riichi[p], doubleRiichi: S.doubleRiichi[p], ippatsu: S.ippatsu[p],
+      haitei: tsumo && S.wall.length === 0 && how !== 'rinshan', houtei: !tsumo && S.wall.length === 0 && how !== 'chankan',
+      rinshan: how === 'rinshan', chankan: how === 'chankan',
+      tenhou: tsumo && how !== 'rinshan' && p === S.dealer && firstGo && S.drawn[p] === 1,
+      chiihou: tsumo && how !== 'rinshan' && p !== S.dealer && firstGo && S.drawn[p] === 1,
+      renhou: S.renhou, renhouOk: !tsumo && p !== S.dealer && S.drawn[p] === 0 && !S.called,
+      doraInd: S.doraInd, uraInd: uraInds(S)
+    };
   }
-  function draw(S, seat) {
-    if (S.wall.length === 0) { S.over = true; S.result = exhaustedResult(S); return null; }   // no dead wall: draws run until the wall is empty
-    var t = S.wall.pop();
-    S.hands[seat].push(t);
-    S.drawn[seat]++; S.lastDraw[seat] = t;
-    return t;
+  function tsumoScore(S, p, rinshan) { return MJ.score(S.hands[p], S.melds[p], winCtx(S, p, true, S.lastDraw[p], rinshan ? 'rinshan' : undefined)); }
+  function ronScore(S, p, t, how) { return MJ.score(S.hands[p].concat([t]), S.melds[p], winCtx(S, p, false, t, how)); }
+  // furiten: no ron while one of your own discards (called ones included) would win for you, after passing a winning tile
+  // until your next discard, or for the rest of the hand once you pass one in riichi
+  function isFuriten(S, p, w) {
+    if (S.furitenTemp[p] || S.furitenRiichi[p]) return true;
+    w = w || waits(S, p);
+    return S.river[p].some(function (t) { return w.indexOf(t) >= 0; });
+  }
+  function missWin(S, p) { S.furitenTemp[p] = true; if (S.riichi[p]) S.furitenRiichi[p] = true; }
+  function clearIppatsu(S) { S.ippatsu = four(false); }
+  // after chi or pon you may not throw the tile you called, nor the tile at the other end of the chi's run (kuikae)
+  function kuikaeFor(t, seq) {
+    if (!seq) return [t];
+    var out = [t], lo = Math.min(seq[0], seq[1]), hi = Math.max(seq[0], seq[1]), n = t % 9;
+    if (t < lo && n + 3 <= 8) out.push(t + 3);
+    if (t > hi && n - 3 >= 0) out.push(t - 3);
+    return out;
+  }
+  function canDiscard(S, seat, t) {
+    var h = S.hands[seat];
+    if (!h || h.indexOf(t) < 0) return false;
+    if (S.riichi[seat]) return t === riichiTile(S, seat);
+    var k = S.kuikae[seat];
+    if (k && k.indexOf(t) >= 0 && h.some(function (x) { return k.indexOf(x) < 0; })) return false;
+    return true;
+  }
+  // the tile a riichi hand must discard: the one it just drew (by type, so sorting or dragging the hand cannot change it)
+  function riichiTile(S, seat) {
+    var h = S.hands[seat], d = S.lastDraw[seat];
+    return d !== null && h.indexOf(d) >= 0 ? d : h[h.length - 1];
   }
 
-  // what a win of seat p needs to count as having a yaku (see MJ.hasYaku)
-  function yakuCtx(S, p, tsumo) {
-    return { tsumo: tsumo, riichi: !!S.riichi[p], seatWind: S.seatWind[p], roundWind: 27 + S.roundWind, special: S.wall.length === 0 };   // the last tile of the wall: haitei or houtei
-  }
-  // furiten: a ron is not allowed when one of your own discards is a tile that would win for you, or you passed a ron since your last discard
-  function isFuriten(S, p) {
-    if (S.furitenTemp && S.furitenTemp[p]) return true;
-    if (!S.discards[p].length) return false;
-    var w = waits(S.hands[p], S.melds[p]);
-    return S.discards[p].some(function (t) { return w.indexOf(t) >= 0; });
-  }
-
+  // ---- drawing ----
   function startTurn(S) {
     S.phase = 'discard';
     S.canTsumo = false; S.rinshanPending = false;
     if (draw(S, S.turn) === null) return;
-    var seat = S.turn;
-    if (MJ.canWin(S.hands[seat], S.melds[seat].length) && MJ.hasYaku(S.hands[seat], S.melds[seat], yakuCtx(S, seat, true))) {
-      if (isH(S, seat)) S.canTsumo = true;
-      else win(S, seat, 'tsumo', null);
-    }
+    checkTsumo(S, S.turn, false);
+  }
+  function draw(S, seat) {
+    if (S.wall.length === 0) { S.over = true; S.phase = 'over'; S.result = exhaustedResult(S); return null; }
+    var t = S.wall.pop();
+    S.hands[seat].push(t);
+    S.drawn[seat]++; S.lastDraw[seat] = t; S.justCalled[seat] = false;
+    return t;
+  }
+  // a kan replacement comes from the dead wall, first stack first; the last live tile moves over so the dead wall keeps fourteen
+  function drawDead(S, seat) {
+    if (!S.dead.length) return draw(S, seat);
+    var t = S.dead.shift(); S.rinshanTaken++;
+    if (S.wall.length) { S.dead.push(S.wall.shift()); S.tailMoved++; }
+    S.hands[seat].push(t);
+    S.lastDraw[seat] = t; S.justCalled[seat] = false;
+    return t;
+  }
+  // a drawn tile that completes the hand with a yaku: a human gets the Tsumo button, a bot takes the win
+  function checkTsumo(S, seat, rinshan) {
+    if (!MJ.canWin(S.hands[seat], S.melds[seat].length) || !tsumoScore(S, seat, rinshan)) return false;
+    if (isH(S, seat)) { S.canTsumo = true; S.rinshanPending = !!rinshan; return false; }
+    win(S, seat, 'tsumo', null, rinshan ? 'rinshan' : undefined);
+    return true;
   }
 
-  // Records how the hand was won: its shape (standard, seven pairs, thirteen orphans), every yakuman it holds, and any special circumstance.
-  // Any hand that is a win counts, whether it is a plain mahjong or a yakuman, and with or without a riichi call.
+  // ---- the end of a hand ----
+  function exhaustedResult(S) {
+    var tenpai = [0, 1, 2, 3].filter(function (p) { return liveWaits(S.hands[p], S.melds[p]).length > 0; });
+    var n = tenpai.length, delta = four(0);
+    if (n > 0 && n < 4) {                                // the tenpai seats share 3000 paid by the noten seats
+      [0, 1, 2, 3].forEach(function (p) {
+        if (tenpai.indexOf(p) >= 0) delta[p] += 3000 / n; else delta[p] -= 3000 / (4 - n);
+      });
+    }
+    delta.forEach(function (d, p) { S.points[p] += d; });
+    S.pendingRiichi = -1;
+    return { type: 'exhausted', tenpai: tenpai, delta: delta, sticks: S.sticks, honba: S.honba };
+  }
+  // Records the win and pays it: the yaku, han, fu and points (MJ.score), every yakuman, honba and the riichi sticks on the table.
   function win(S, seat, type, t, how) {
-    S.over = true;
-    S.phase = 'over';
-    var tsumo = type === 'tsumo', hand = S.hands[seat].slice();
+    var tsumo = type === 'tsumo';
+    if (!how && S.wall.length === 0) how = tsumo ? 'haitei' : 'houtei';
+    if (how === 'chankan' && S.last) {                   // the robbed kan goes back to a pon: its fourth tile is the winning tile
+      S.melds[S.last.seat].forEach(function (m) { if (m.type === 'kan' && m.added && m.t === t) { m.type = 'pon'; delete m.added; } });
+    }
+    var hand = S.hands[seat].slice();
     if (!tsumo) hand.push(t);
     var wt = tsumo ? S.lastDraw[seat] : t;
-    var result = { type: type, winner: seat, tile: t };
-    result.shape = MJ.winShape(hand, S.melds[seat].length);
-    result.yakuman = MJ.detectYakuman(hand, S.melds[seat], { tsumo: tsumo, winTile: wt === null ? undefined : wt, dealer: seat === S.dealer, firstDraw: S.drawn[seat] === 1, noCalls: !S.called, renhou: S.renhou, firstRon: S.drawn[seat] === 0 });
-    if (how) result.how = how;                                                   // rinshan kaihou
-    else if (tsumo && S.wall.length === 0) result.how = 'haitei';                // tsumo on the last tile
-    else if (!tsumo && S.wall.length === 0) result.how = 'houtei';               // ron on the last discard
-    result.riichi = !!(S.riichi && S.riichi[seat]);                              // won after declaring riichi (it makes no difference to whether the hand counts)
-    S.result = result;
+    var sc = MJ.score(hand, S.melds[seat], winCtx(S, seat, tsumo, wt, how === 'haitei' || how === 'houtei' ? undefined : how));
+    if (!sc) {                                           // never expected: every win is checked first; score it as the smallest hand rather than stop
+      if (root.console) console.warn('MJG: a win with no yaku was recorded', hand, S.melds[seat]);
+      sc = { yaku: [], yakuman: [], han: 1, fu: 30, dora: 0, ura: 0, base: 240, limit: '', shape: MJ.winShape(hand, S.melds[seat].length) || 'standard' };
+    }
+    S.over = true; S.phase = 'over'; S.canTsumo = false; S.queue = [];
+    var from = tsumo ? null : S.last.seat;
+    if (!tsumo && S.pendingRiichi === from) S.pendingRiichi = -1;   // a riichi discard that deals in: the riichi does not stand
+    var delta = four(0), dealerWin = seat === S.dealer, b = sc.base, h = S.honba;
+    if (tsumo) {
+      for (var p = 0; p < 4; p++) {
+        if (p === seat) continue;
+        var pay = (dealerWin || p === S.dealer ? up100(b * 2) : up100(b)) + 100 * h;
+        delta[p] -= pay; delta[seat] += pay;
+      }
+    } else {
+      var payR = up100(b * (dealerWin ? 6 : 4)) + 300 * h;
+      delta[from] -= payR; delta[seat] += payR;
+    }
+    var value = delta[seat] - (tsumo ? 300 * h : 300 * h);
+    var sticksWon = S.sticks;
+    delta[seat] += 1000 * sticksWon; S.sticks = 0;
+    delta.forEach(function (d, q) { S.points[q] += d; });
+    S.result = {
+      type: type, winner: seat, tile: t, from: from, how: how, shape: sc.shape, riichi: !!S.riichi[seat],
+      yaku: sc.yaku, yakuman: sc.yakuman, han: sc.han, fu: sc.fu, base: sc.base, limit: sc.limit, dora: sc.dora, ura: sc.ura,
+      doraInd: S.doraInd.slice(), uraInd: (S.riichi[seat] ? uraInds(S) : []), value: value, delta: delta, sticks: sticksWon, honba: h,
+      dealer: dealerWin
+    };
   }
 
-  function discard(S, seat, t) {
-    if (S.furitenTemp) S.furitenTemp[seat] = false;   // your next discard ends a furiten from passing
+  // ---- discards and calls ----
+  function discard(S, seat, t, riichi) {
+    S.furitenTemp[seat] = false;                         // your next discard ends a furiten from passing (a riichi hand's lasts)
+    if (S.ippatsu[seat] && !riichi) S.ippatsu[seat] = false;   // the go-around after riichi is over
     MJ.removeOne(S.hands[seat], t);
-    S.discards[seat].push(t);
+    S.discards[seat].push(t); S.river[seat].push(t);
+    S.nDisc[seat]++;
+    S.kuikae[seat] = null; S.justCalled[seat] = false;
+    if (riichi) { S.riichiAt[seat] = S.discards[seat].length - 1; S.pendingRiichi = seat; }
+    else if (S.riichiAt[seat] === -2) S.riichiAt[seat] = S.discards[seat].length - 1;   // the sideways riichi tile was called: this one lies sideways
+    for (var p = 0; p < 4; p++) if (p !== seat && S.riichi[p]) S.safeAfter[p].push(t);   // a tile passed by a riichi hand is safe against it
     S.last = { seat: seat, t: t };
     S.canTsumo = false; S.rinshanPending = false;
     buildQueue(S);
@@ -5049,40 +5621,58 @@ function playTileClick() {
   }
 
   var RANK = { ron: 0, kan: 1, pon: 1, chi: 2 };
-
   function buildQueue(S) {
-    var from = S.last.seat, t = S.last.t, q = [];
+    var from = S.last.seat, t = S.last.t, q = [], lastTile = S.wall.length === 0;
     for (var i = 1; i <= 3; i++) {
-      var p = (from + i) % 4;
-      var opts = MJ.callOptions(S.hands[p], S.melds[p], t, p, from, yakuCtx(S, p, false));
-      if (S.riichi[p]) opts = opts.filter(function (o) { return o.type === 'ron'; });   // a riichi hand can only be taken by ron
-      if (opts.some(function (o) { return o.type === 'ron'; }) && isFuriten(S, p)) opts = opts.filter(function (o) { return o.type !== 'ron'; });
+      var p = (from + i) % 4, opts = [], w = waits(S, p);
+      if (w.indexOf(t) >= 0) {
+        if (!isFuriten(S, p, w) && ronScore(S, p, t)) opts.push({ type: 'ron' });
+        else missWin(S, p);                              // it would complete the hand but cannot be taken: furiten until their next discard
+      }
+      if (!lastTile && !S.riichi[p]) {                   // nothing but ron on the last discard, and nothing but ron for a riichi hand
+        var h = S.hands[p], n = h.filter(function (x) { return x === t; }).length;
+        if (n >= 3 && S.kanCount < 4) opts.push({ type: 'kan' });
+        if (n >= 2 && callLeavesDiscard(h, [t, t], [t])) opts.push({ type: 'pon' });
+        if ((from + 1) % 4 === p && t < 27) {           // chi: only from the player immediately before you in turn order
+          var k = t % 9, has = function (x) { return h.indexOf(x) >= 0; };
+          [[t - 2, t - 1, k >= 2], [t - 1, t + 1, k >= 1 && k <= 7], [t + 1, t + 2, k <= 6]].forEach(function (c) {
+            if (c[2] && has(c[0]) && has(c[1]) && callLeavesDiscard(h, [c[0], c[1]], kuikaeFor(t, [c[0], c[1]]))) opts.push({ type: 'chi', seq: [c[0], c[1]] });
+          });
+        }
+      }
       if (opts.length) q.push({ player: p, opts: opts });
     }
-    q.sort(function (a, b) {
+    q.sort(function (a, b) {                             // ron first, then pon and kan, then chi; ties go in turn order
       var ra = Math.min.apply(null, a.opts.map(function (o) { return RANK[o.type]; }));
       var rb = Math.min.apply(null, b.opts.map(function (o) { return RANK[o.type]; }));
       return ra - rb;
     });
     S.queue = q;
   }
+  function callLeavesDiscard(hand, used, forbidden) {    // a call is only allowed if some tile could still be thrown after it
+    var h = hand.slice(); used.forEach(function (x) { MJ.removeOne(h, x); });
+    return h.some(function (x) { return forbidden.indexOf(x) < 0; });
+  }
+  function establishRiichi(S) {                          // the riichi discard was not won on: the 1000 stick goes on the table
+    var p = S.pendingRiichi; if (p < 0) return;
+    S.pendingRiichi = -1; S.points[p] -= 1000; S.sticks++;
+  }
 
-  // Walk the call queue. AI decide at once; a human entry pauses the game in phase 'call'.
+  // Walk the call queue. Bots decide at once; a human entry pauses the game in phase 'call'.
   function processQueue(S) {
     while (S.queue.length) {
       var entry = S.queue[0];
       if (isH(S, entry.player)) { S.phase = 'call'; return; }
-      var pick = aiPick(S, entry);
+      var pick = botPick(S, entry);
       S.queue.shift();
       if (pick) { apply(S, entry.player, pick); return; }
+      if (entry.opts.some(function (o) { return o.type === 'ron'; })) missWin(S, entry.player);
     }
+    establishRiichi(S);
     S.phase = 'discard';
-    if (S.last.added) {   // an added kan nobody won on: its maker draws the dead-wall replacement and goes on with the turn
-      S.phase = 'discard';
-      S.turn = S.last.seat;
-      drawDead(S, S.turn);
-      if (afterReplacement(S, S.turn)) return;
-      advance(S);
+    if (S.last && S.last.added) {                        // an added kan nobody robbed: it stands, and its maker draws the replacement
+      var ks = S.last.seat; S.last = null;
+      completeKan(S, ks);
       return;
     }
     S.turn = (S.last.seat + 1) % 4;
@@ -5090,153 +5680,140 @@ function playTileClick() {
     advance(S);
   }
 
-  // Bots call only when the call serves the hand. A pon or kan is taken for a dragon, the bot's own wind or the round wind (yakuhai),
-  // or for a terminal or honour tile. Otherwise (chi, or a simple-tile pon) the bot must already have a meld, and the call must keep a yaku.
-  function botWantsCall(S, p, opt) {
-    var t = S.last.t;
-    if (opt.type === 'pon' || opt.type === 'kan') {
-      var yakuhai = t >= 31 || t === S.seatWind[p] || t === 27 + S.roundWind;
-      var honourOrTerminal = t >= 27 || t % 9 === 0 || t % 9 === 8;
-      if (yakuhai || honourOrTerminal) return true;
-    }
-    if (!S.melds[p].length) return false;   // a simple-tile call only when the hand is already committed
-    var handAfter = S.hands[p].slice();
-    if (opt.type === 'chi') opt.seq.forEach(function (x) { MJ.removeOne(handAfter, x); });
-    else for (var i = 0; i < (opt.type === 'kan' ? 3 : 2); i++) MJ.removeOne(handAfter, t);
-    var meldsAfter = S.melds[p].concat([{ type: opt.type, t: t, seq: opt.seq }]);
-    return MJ.hasYaku(handAfter, meldsAfter, yakuCtx(S, p, false));
-  }
-  function aiPick(S, entry) {
-    var ron = entry.opts.filter(function (o) { return o.type === 'ron'; })[0];
-    if (ron) return ron;
-    var pk = entry.opts.filter(function (o) { return o.type === 'pon' || o.type === 'kan'; })[0];
-    if (pk && botWantsCall(S, entry.player, pk)) return pk;
-    var ch = entry.opts.filter(function (o) { return o.type === 'chi'; })[0];
-    if (ch && botWantsCall(S, entry.player, ch)) return ch;
-    return null;
-  }
-
   function apply(S, p, opt) {
-    var t = S.last.t;
-    if (opt.type === 'ron') { win(S, p, 'ron', t); return; }
-    S.queue = [];
-    S.called = true;
+    var t = S.last.t, from = S.last.seat;
+    if (opt.type === 'ron') { win(S, p, 'ron', t, S.last.added ? 'chankan' : undefined); return; }
+    establishRiichi(S);                                  // a called riichi tile still leaves the riichi standing
+    S.queue = []; S.called = true; clearIppatsu(S);
+    S.discards[from].pop();                              // the called tile leaves the thrower's pond (it stays in their river for furiten)
+    if (S.riichiAt[from] === S.discards[from].length) S.riichiAt[from] = -2;
+    S.turn = p; S.phase = 'discard'; S.canTsumo = false;
     if (opt.type === 'pon' || opt.type === 'kan') {
       var n = opt.type === 'kan' ? 3 : 2;
       for (var i = 0; i < n; i++) MJ.removeOne(S.hands[p], t);
-      S.melds[p].push({ type: opt.type, t: t });
-      S.discards[S.last.seat].pop();                 // the called tile leaves that seat's discard pile
-      S.turn = p;
-      if (opt.type === 'kan') {                      // kan draws a replacement tile from the dead wall; winning on it is rinshan kaihou
-        if (drawDead(S, p) === null) return;
-        if (MJ.canWin(S.hands[p], S.melds[p].length)) {
-          if (isH(S, p)) { S.canTsumo = true; S.rinshanPending = true; }
-          else { win(S, p, 'tsumo', null, 'rinshan'); return; }
-        }
-      }
-      S.phase = 'discard';
-      advance(S);
-      return;
-    }
-    if (opt.type === 'chi') {
+      S.melds[p].push({ type: opt.type, t: t, from: from });
+      if (opt.type === 'kan') { completeKan(S, p); return; }
+      S.kuikae[p] = kuikaeFor(t); S.justCalled[p] = true;
+    } else {
       opt.seq.forEach(function (x) { MJ.removeOne(S.hands[p], x); });
-      S.melds[p].push({ type: 'chi', t: t, seq: opt.seq.slice() });
-      S.discards[S.last.seat].pop();
-      S.turn = p;
-      S.phase = 'discard';
-      advance(S);
+      S.melds[p].push({ type: 'chi', t: t, seq: opt.seq.slice(), from: from });
+      S.kuikae[p] = kuikaeFor(t, opt.seq); S.justCalled[p] = true;
     }
+    advance(S);
+  }
+  // a kan is made: a new kan dora indicator turns over, then the maker draws from the dead wall (winning on it is rinshan kaihou)
+  function completeKan(S, p) {
+    S.kanCount++;
+    var ind = S.deadAll[4 + 2 * S.kanCount];
+    if (ind !== undefined) S.doraInd.push(ind);
+    S.turn = p; S.phase = 'discard'; S.kuikae[p] = null; S.justCalled[p] = false;
+    if (drawDead(S, p) === null) return;
+    if (checkTsumo(S, p, true)) return;
+    advance(S);
   }
 
-  // Human input: discard a tile, call (ron/pon/kan/chi) or pass, or tsumo.
-  // the tile a riichi hand must discard: the one it just drew (by type, so sorting or dragging the hand cannot change it)
-  function riichiTile(S, seat) {
-    var h = S.hands[seat], d = S.lastDraw[seat];
-    return d !== null && h.indexOf(d) >= 0 ? d : h[h.length - 1];
+  // ---- kans on your own turn ----
+  // closed kan: four of a type in hand; added kan: the fourth tile of one of your pons. Not straight after a call, not on the
+  // last tile, at most four kans a hand. In riichi a closed kan must use the tile just drawn and leave the wait as it was.
+  function kanOptions(S, seat) {
+    var out = { closed: [], added: [] };
+    if (!S || S.over || S.phase !== 'discard' || S.turn !== seat || S.justCalled[seat] || S.kanCount >= 4 || !S.wall.length) return out;
+    var c = MJ.counts(S.hands[seat]);
+    for (var t = 0; t < 34; t++) {
+      if (c[t] === 4 && (!S.riichi[seat] || riichiKanOk(S, seat, t))) out.closed.push(t);
+      if (c[t] >= 1 && !S.riichi[seat] && S.melds[seat].some(function (m) { return m.type === 'pon' && m.t === t; })) out.added.push(t);
+    }
+    return out;
   }
+  function riichiKanOk(S, seat, t) {
+    if (S.lastDraw[seat] !== t) return false;
+    var before = S.hands[seat].slice(); MJ.removeOne(before, t);
+    var after = S.hands[seat].filter(function (x) { return x !== t; }), mc = S.melds[seat].length;
+    var w1 = MJ.waitsOf(before, mc), w2 = MJ.waitsOf(after, mc + 1);
+    if (!w1.length || w1.join() !== w2.join()) return false;
+    return w1.every(function (w) {                       // the four must be a triplet in every reading, so the hand keeps its meaning
+      return MJ.decompositions(before.concat([w]), mc).every(function (dc) { return dc.sets.some(function (s) { return s.type === 'trip' && s.t === t; }); });
+    });
+  }
+  function closedKan(S, t, seat) {
+    for (var i = 0; i < 4; i++) MJ.removeOne(S.hands[seat], t);
+    S.melds[seat].push({ type: 'ankan', t: t });
+    S.called = true; clearIppatsu(S); S.canTsumo = false; S.rinshanPending = false;
+    completeKan(S, seat);
+  }
+  function addedKan(S, t, seat) {
+    MJ.removeOne(S.hands[seat], t);
+    var pon = S.melds[seat].filter(function (m) { return m.type === 'pon' && m.t === t; })[0];
+    pon.type = 'kan'; pon.added = true;
+    S.called = true; clearIppatsu(S); S.canTsumo = false; S.rinshanPending = false;
+    S.last = { seat: seat, t: t, added: true };
+    S.queue = [];
+    for (var i = 1; i <= 3; i++) {                       // the others may rob the added tile (chankan)
+      var p = (seat + i) % 4, w = waits(S, p);
+      if (w.indexOf(t) < 0) continue;
+      if (!isFuriten(S, p, w) && ronScore(S, p, t, 'chankan')) S.queue.push({ player: p, opts: [{ type: 'ron' }] });
+      else missWin(S, p);
+    }
+    processQueue(S);
+  }
+
+  // ---- human input ----
   function humanDiscard(S, t, seat) {
     if (seat === undefined) seat = S.humans[0];
     if (S.over || S.phase !== 'discard' || S.turn !== seat) return false;
-    if (S.riichi[seat] && t !== riichiTile(S, seat)) return false;   // in riichi you must discard the tile you drew
-    discard(S, seat, t);
+    if (!canDiscard(S, seat, t)) return false;
+    if (S.canTsumo && S.riichi[seat]) S.furitenRiichi[seat] = true;   // letting a winning draw go in riichi: furiten for the rest of the hand
+    discard(S, seat, t, false);
     return true;
   }
-  // Riichi: a closed hand that is waiting (one tile from winning) after the discard.
-  function waits(hand, melds) {
-    var out = [];
-    for (var t = 0; t < 34; t++) if (MJ.canWin(hand.concat([t]), melds.length)) out.push(t);
-    return out;
-  }
+  // Riichi: a closed hand (closed kans allowed) that is waiting after the discard, with 1000 points to put down and four tiles left.
   function canRiichi(S, seat, t) {
-    if (S.riichi[seat] || S.melds[seat].length) return false;
-    var h = S.hands[seat].slice();
-    MJ.removeOne(h, t);
-    return waits(h, S.melds[seat]).length > 0;
+    if (!S || S.over || S.riichi[seat] || !MJ.closedHand(S.melds[seat])) return false;
+    if (S.turn !== seat || S.phase !== 'discard') return false;
+    if (S.points[seat] < 1000 || S.wall.length < 4) return false;
+    if (S.hands[seat].indexOf(t) < 0) return false;
+    var h = S.hands[seat].slice(); MJ.removeOne(h, t);
+    return liveWaits(h, S.melds[seat]).length > 0;
   }
-  // after a kan replacement tile: if it completes the hand, that is rinshan kaihou for you, a tsumo for a bot
-  function afterReplacement(S, p) {
-    if (!MJ.canWin(S.hands[p], S.melds[p].length)) return false;
-    if (isH(S, p)) { S.canTsumo = true; S.rinshanPending = true; return false; }
-    win(S, p, 'tsumo', null, 'rinshan');
-    return true;
-  }
-  // a kan replacement comes from the dead wall, starting at its first tile
-  function drawDead(S, seat) {
-    if (!S.dead.length) return draw(S, seat);
-    var t = S.dead.shift();
-    S.hands[seat].push(t);
-    S.lastDraw[seat] = t;
-    return t;
-  }
-  // a closed kan: all four tiles of one type from your own hand, on your turn; the tiles are shown to everyone
-  function humanKan(S, t, seat) {
-    if (seat === undefined) seat = S.humans[0];
-    if (S.over || S.phase !== 'discard' || S.turn !== seat) return false;
-    if (S.hands[seat].filter(function (x) { return x === t; }).length < 4) return false;
-    for (var i = 0; i < 4; i++) MJ.removeOne(S.hands[seat], t);
-    S.melds[seat].push({ type: 'ankan', t: t });
-    if (drawDead(S, seat) === null) return true;   // the replacement tile from the dead wall: without it the hand stays a tile short for the rest of the game
-    afterReplacement(S, seat);   // winning on it is rinshan kaihou, then you discard again
-    return true;
-  }
-  // added kan: a fourth tile of a Pon you already have, on your turn. Other players may win on that tile first (chankan).
-  function humanAddKan(S, t, seat) {
-    if (seat === undefined) seat = S.humans[0];
-    if (S.over || S.phase !== 'discard' || S.turn !== seat) return false;
-    var pon = S.melds[seat].filter(function (x) { return x.type === 'pon' && x.t === t; })[0];
-    if (!pon || S.hands[seat].indexOf(t) < 0) return false;
-    // only while no other player has called chi, pon or kan
-    if ([0, 1, 2, 3].some(function (p) { return p !== seat && S.melds[p].length > 0; })) return false;
-    MJ.removeOne(S.hands[seat], t);
-    pon.type = 'kan'; pon.added = true;
-    S.last = { seat: seat, t: t, added: true };
-    S.canTsumo = false;
-    S.queue = [];
-    for (var i = 1; i <= 3; i++) {
-      var p = (seat + i) % 4;
-      if (MJ.canWin(S.hands[p].concat([t]), S.melds[p].length)) S.queue.push({ player: p, opts: [{ type: 'ron' }] });
-    }
-    processQueue(S);
-    return true;
+  function declareRiichi(S, seat, t) {
+    S.riichi[seat] = true;
+    if (S.nDisc[seat] === 0 && !S.called) S.doubleRiichi[seat] = true;   // on your first discard, with no call made yet
+    S.ippatsu[seat] = true;
+    discard(S, seat, t, true);
   }
   function humanRiichi(S, t, seat) {
     if (seat === undefined) seat = S.humans[0];
-    if (S.over || S.phase !== 'discard' || S.turn !== seat) return false;
     if (!canRiichi(S, seat, t)) return false;
-    S.riichi[seat] = true;
-    discard(S, seat, t);
+    declareRiichi(S, seat, t);
+    return true;
+  }
+  function humanKan(S, t, seat) {
+    if (seat === undefined) seat = S.humans[0];
+    if (kanOptions(S, seat).closed.indexOf(t) < 0) return false;
+    closedKan(S, t, seat);
+    return true;
+  }
+  function humanAddKan(S, t, seat) {
+    if (seat === undefined) seat = S.humans[0];
+    if (kanOptions(S, seat).added.indexOf(t) < 0) return false;
+    addedKan(S, t, seat);
     return true;
   }
   function humanCall(S, opt, seat) {
     if (seat === undefined) seat = S.humans[0];
-    if (S.phase !== 'call' || !S.queue.length || S.queue[0].player !== seat) return false;
-    var entry = S.queue.shift();
-    if (!opt && entry.opts.some(function (o) { return o.type === 'ron'; })) { S.furitenTemp = S.furitenTemp || [false, false, false, false]; S.furitenTemp[seat] = true; }   // passing on a ron: furiten until your next discard
+    if (S.over || S.phase !== 'call' || !S.queue.length || S.queue[0].player !== seat) return false;
+    var entry = S.queue[0], hadRon = entry.opts.some(function (o) { return o.type === 'ron'; });
     if (opt) {
-      var found = entry.opts.filter(function (o) { return o.type === opt.type && (!opt.seq || opt.seq.join() === o.seq.join()); })[0];
-      if (!found) { S.queue.unshift(entry); return false; }
+      var found = entry.opts.filter(function (o) { return o.type === opt.type && (!opt.seq || !o.seq || opt.seq.join() === o.seq.join()); })[0];
+      if (!found) return false;
+      S.queue.shift();
+      if (found.type !== 'ron' && hadRon) missWin(S, seat);
       apply(S, seat, found);
-    } else processQueue(S);
+    } else {
+      S.queue.shift();
+      if (hadRon) missWin(S, seat);                      // passing on a ron: furiten until your next discard (for good in riichi)
+      processQueue(S);
+    }
     return true;
   }
   function humanTsumo(S, seat) {
@@ -5246,20 +5823,174 @@ function playTileClick() {
     return true;
   }
 
-  // Let AI seats play until a human must act or the hand ends.
-  // Let AI seats play until a human must act or the hand ends.
+  // ---- the bots ----
+  function visibleCounts(S, seat) {                      // every tile this seat can see: its hand, all ponds and called sets, the dora indicators
+    var c = MJ.counts(S.hands[seat]);
+    for (var p = 0; p < 4; p++) {
+      S.discards[p].forEach(function (t) { c[t]++; });
+      S.melds[p].forEach(function (m) { MJ.meldTiles(m).forEach(function (t) { c[t]++; }); });
+    }
+    S.doraInd.forEach(function (t) { c[t]++; });
+    return c;
+  }
+  function ukeire(hand, mc, sh, seen) {                  // how many unseen tiles would bring the hand closer
+    var n = 0, near = {}, wide = mc === 0;               // a closed hand can also use any terminal or honour (thirteen orphans)
+    hand.forEach(function (t) {                          // otherwise a hand only improves with a tile it holds or one within two of it
+      near[t] = true;
+      if (t < 27) for (var d = -2; d <= 2; d++) { var u = t + d; if (u >= 0 && Math.floor(u / 9) === Math.floor(t / 9)) near[u] = true; }
+    });
+    for (var x = 0; x < 34; x++) {
+      if (!near[x] && !(wide && MJ.isYaochu(x))) continue;
+      var left = 4 - seen[x]; if (left <= 0) continue;
+      if (MJ.shanten(hand.concat([x]), mc) < sh) n += left;
+    }
+    return n;
+  }
+  function danger(S, seat, t, seen) {                    // how risky t is against the hands in riichi (0 = safe)
+    var d = 0;
+    for (var p = 0; p < 4; p++) {
+      if (p === seat || !S.riichi[p]) continue;
+      if (S.river[p].indexOf(t) >= 0 || S.safeAfter[p].indexOf(t) >= 0) continue;
+      var v;
+      if (t >= 27) v = seen[t] >= 3 ? 1 : seen[t] === 2 ? 3 : 6;
+      else {
+        var n = t % 9, r = S.river[p];
+        var suji = n >= 3 && n <= 5 ? (r.indexOf(t - 3) >= 0 && r.indexOf(t + 3) >= 0) : (n < 3 ? r.indexOf(t + 3) >= 0 : r.indexOf(t - 3) >= 0);
+        v = (n === 0 || n === 8) ? 5 : (n === 1 || n === 7) ? 7 : 9;
+        if (suji) v = Math.ceil(v / 2);
+      }
+      if (v > d) d = v;
+    }
+    return d;
+  }
+  function botDiscard(S, seat) {
+    var hand = S.hands[seat], mc = S.melds[seat].length, seen = visibleCounts(S, seat);
+    var doras = S.doraInd.map(MJ.doraFrom), threat = [0, 1, 2, 3].some(function (p) { return p !== seat && S.riichi[p]; });
+    var cands = hand.filter(function (t, i) { return hand.indexOf(t) === i && canDiscard(S, seat, t); });
+    if (!cands.length) cands = [hand[hand.length - 1]];
+    var rows = cands.map(function (t) {
+      var h = hand.slice(); MJ.removeOne(h, t);
+      return { t: t, h: h, sh: MJ.shanten(h, mc), dg: threat ? danger(S, seat, t, seen) : 0 };
+    });
+    var minSh = Math.min.apply(null, rows.map(function (r) { return r.sh; }));
+    var pool = rows.filter(function (r) { return r.sh === minSh; });
+    if (threat && minSh >= 1) {                          // someone is in riichi: fold far from tenpai, take care when close
+      var safest = Math.min.apply(null, rows.map(function (r) { return r.dg; }));
+      if (minSh >= 2) pool = rows.filter(function (r) { return r.dg === safest; });
+      else { var calm = pool.filter(function (r) { return r.dg <= 3; }); pool = calm.length ? calm : rows.filter(function (r) { return r.dg === safest; }); }
+    }
+    pool.forEach(function (r) {
+      r.uk = ukeire(r.h, mc, r.sh, seen);
+      var keep = 0;
+      if (doras.indexOf(r.t) >= 0) keep += 3;
+      if (r.t >= 31 || r.t === S.seatWind[seat] || r.t === 27 + S.roundWind) keep += MJ.counts(hand)[r.t] >= 2 ? 2 : 0.5;
+      if (r.t < 27 && r.t % 9 >= 2 && r.t % 9 <= 6) keep += 0.6;
+      else if (r.t < 27 && (r.t % 9 === 1 || r.t % 9 === 7)) keep += 0.3;
+      r.keep = keep;
+    });
+    pool.sort(function (a, b) { return a.sh - b.sh || a.dg - b.dg || b.uk - a.uk || a.keep - b.keep; });
+    return pool[0].t;
+  }
+  function botKan(S, seat) {
+    if ([0, 1, 2, 3].some(function (p) { return p !== seat && S.riichi[p]; })) return null;   // no kan dora gifts while someone is in riichi
+    var k = kanOptions(S, seat);
+    if (!k.closed.length && !k.added.length) return null;
+    var hand = S.hands[seat], mc = S.melds[seat].length;
+    var now = Math.min.apply(null, hand.map(function (t) { var h = hand.slice(); MJ.removeOne(h, t); return MJ.shanten(h, mc); }));
+    for (var i = 0; i < k.closed.length; i++) {
+      var t = k.closed[i];
+      if (S.riichi[seat] || MJ.shanten(hand.filter(function (x) { return x !== t; }), mc + 1) <= now) return { type: 'closed', t: t };
+    }
+    for (var j = 0; j < k.added.length; j++) {
+      var a = k.added[j], h2 = hand.slice(); MJ.removeOne(h2, a);
+      if (MJ.shanten(h2, mc) <= now) return { type: 'added', t: a };
+    }
+    return null;
+  }
+  // a call must bring the hand closer and keep a yaku in reach (yakuhai, tanyao or one suit)
+  function botWantsCall(S, p, opt) {
+    if (S.riichi[p]) return false;
+    var t = S.last.t, hand = S.hands[p], melds = S.melds[p], mc = melds.length;
+    var threat = [0, 1, 2, 3].some(function (q) { return q !== p && S.riichi[q]; });
+    var before = MJ.shanten(hand, mc);
+    var h = hand.slice(), used = opt.type === 'chi' ? opt.seq : (opt.type === 'kan' ? [t, t, t] : [t, t]);
+    used.forEach(function (x) { MJ.removeOne(h, x); });
+    var meld = opt.type === 'chi' ? { type: 'chi', t: t, seq: opt.seq } : { type: opt.type, t: t };
+    var meldsAfter = melds.concat([meld]);
+    var after;
+    if (opt.type === 'kan') after = MJ.shanten(h, mc + 1);
+    else {
+      var forb = kuikaeFor(t, opt.type === 'chi' ? opt.seq : null);
+      after = Math.min.apply(null, h.filter(function (x) { return forb.indexOf(x) < 0; }).map(function (x) { var h2 = h.slice(); MJ.removeOne(h2, x); return MJ.shanten(h2, mc + 1); }).concat([99]));
+    }
+    var value = [31, 32, 33, S.seatWind[p], 27 + S.roundWind];
+    if (opt.type === 'kan') return !threat && value.indexOf(t) >= 0 && after <= before;
+    if (after >= before) return false;
+    if (threat && after >= 1) return false;
+    if (meldsAfter.some(function (m) { return m.type !== 'chi' && value.indexOf(m.t) >= 0; })) return true;   // yakuhai already made
+    var c = MJ.counts(h);
+    if (value.some(function (v) { return c[v] >= 3; })) return true;
+    if (meldsAfter.every(function (m) { return MJ.meldTiles(m).every(MJ.isSimple); }) && h.filter(function (x) { return !MJ.isSimple(x); }).length <= 2) return true;   // tanyao
+    for (var s = 0; s < 3; s++) {                        // honitsu or chinitsu
+      var inSuit = function (x) { return x >= 27 || Math.floor(x / 9) === s; };
+      if (meldsAfter.every(function (m) { return MJ.meldTiles(m).every(inSuit); }) && h.filter(function (x) { return !inSuit(x); }).length <= 1) return true;
+    }
+    return false;
+  }
+  function botPick(S, entry) {
+    var ron = entry.opts.filter(function (o) { return o.type === 'ron'; })[0];
+    if (ron) return ron;
+    var pk = entry.opts.filter(function (o) { return o.type === 'pon' || o.type === 'kan'; });
+    for (var i = 0; i < pk.length; i++) if (botWantsCall(S, entry.player, pk[i])) return pk[i];
+    var ch = entry.opts.filter(function (o) { return o.type === 'chi'; });
+    for (var j = 0; j < ch.length; j++) if (botWantsCall(S, entry.player, ch[j])) return ch[j];
+    return null;
+  }
+
+  // Let the bot seats play until a human must act or the hand ends.
   function advance(S) {
     var guard = 0;
     while (!S.over && S.phase === 'discard' && !isH(S, S.turn) && guard++ < 1000) {
-      var seat = S.turn, tile;
-      if (S.riichi[seat]) tile = riichiTile(S, seat);   // in riichi the tile just drawn is the one discarded
+      var seat = S.turn;
+      var k = botKan(S, seat);
+      if (k) { if (k.type === 'closed') closedKan(S, k.t, seat); else addedKan(S, k.t, seat); continue; }
+      if (S.riichi[seat]) { discard(S, seat, riichiTile(S, seat), false); }
       else {
-        tile = MJ.aiDiscard(S.hands[seat]);
-        if (canRiichi(S, seat, tile)) S.riichi[seat] = true;   // the AI declares riichi as soon as its discard leaves it waiting
+        var tile = botDiscard(S, seat);
+        if (canRiichi(S, seat, tile)) declareRiichi(S, seat, tile);   // a bot declares riichi as soon as its discard leaves it waiting
+        else discard(S, seat, tile, false);
       }
-      discard(S, seat, tile);
       if (S.phase === 'call') return;
     }
+  }
+  // after the humans change (a human seat handed to a bot), play on from where the hand stands
+  function resume(S) {
+    if (!S || S.over) return;
+    if (S.phase === 'call' && S.queue.length && !isH(S, S.queue[0].player)) { processQueue(S); return; }
+    if (S.phase === 'discard' && !isH(S, S.turn)) {
+      if (S.canTsumo) { win(S, S.turn, 'tsumo', null, S.rinshanPending ? 'rinshan' : undefined); return; }
+      advance(S);
+    }
+  }
+
+  // ---- the game: dealer, rounds, honba, sticks ----
+  function standings(points, startDealer) {
+    return [0, 1, 2, 3].map(function (s) { return { seat: s, points: points[s] }; })
+      .sort(function (a, b) { return b.points - a.points || ((a.seat - startDealer + 4) % 4) - ((b.seat - startDealer + 4) % 4); });
+  }
+  // The next hand's settings once a hand is over: the dealer stays after a dealer win or a dealer tenpai draw (one more honba),
+  // otherwise the deal moves on to the next seat; the game ends after the South round, or when a seat goes below zero.
+  function nextHandOpts(S) {
+    var r = S.result || {}, dealer = S.dealer, keep, honba;
+    if (r.type === 'exhausted') { keep = (r.tenpai || []).indexOf(dealer) >= 0; honba = S.honba + 1; }
+    else { keep = r.winner === dealer; honba = keep ? S.honba + 1 : 0; }
+    var next = keep ? dealer : (dealer + 1) % 4, round = S.roundWind, handNo = S.handNo;
+    if (!keep) { handNo++; if (next === S.startDealer) { round++; handNo = 1; } }
+    var points = S.points.slice(), sticks = S.sticks;
+    var over = round >= ROUNDS || points.some(function (p) { return p < 0; });
+    var table = standings(points, S.startDealer);
+    if (over && sticks) { points[table[0].seat] += 1000 * sticks; sticks = 0; table = standings(points, S.startDealer); }   // leftover sticks go to the top seat
+    return { dealer: next, roundWind: round, handNo: handNo, honba: honba, sticks: sticks, points: points, startDealer: S.startDealer, gameOver: over, standings: table };
   }
 
   // Count guard: between turns every seat holds 13 tiles (hand + 3 per meld), and the seat whose turn it is to discard holds 14.
@@ -5273,7 +6004,7 @@ function playTileClick() {
       var guard = 0;
       while (S.hands[p].length + 3 * S.melds[p].length > want && guard++ < 6) {
         var ex = S.lastDraw[p] !== null && S.hands[p].indexOf(S.lastDraw[p]) >= 0 ? S.lastDraw[p] : S.hands[p][S.hands[p].length - 1];
-        MJ.removeOne(S.hands[p], ex); S.discards[p].push(ex); fixed = true;
+        MJ.removeOne(S.hands[p], ex); S.discards[p].push(ex); S.river[p].push(ex); fixed = true;
         console.warn('MJG count guard: seat ' + p + ' held too many tiles; ' + ex + ' went to its discards');
       }
       while (S.hands[p].length + 3 * S.melds[p].length < want && guard++ < 12) {
@@ -5281,12 +6012,16 @@ function playTileClick() {
         S.hands[p].push(S.wall.pop()); fixed = true;
         console.warn('MJG count guard: seat ' + p + ' held too few tiles; drew one from the wall');
       }
-      if (fixed && S.phase === 'discard' && S.turn === p && isH(S, p) && !S.canTsumo && MJ.canWin(S.hands[p], S.melds[p].length) && MJ.hasYaku(S.hands[p], S.melds[p], yakuCtx(S, p, true))) S.canTsumo = true;   // a tile the guard drew can complete the hand
+      if (fixed && S.phase === 'discard' && S.turn === p && isH(S, p) && !S.canTsumo && MJ.canWin(S.hands[p], S.melds[p].length) && tsumoScore(S, p, false)) S.canTsumo = true;
     }
     return fixed;
   }
   function guarded(fn) { return function (S) { var r = fn.apply(null, arguments); try { repairCounts(S); } catch (e) { console.warn('MJG count guard failed', e); } return r; }; }
-  root.MJG = { newGame: function () { var S = newGame.apply(null, arguments); repairCounts(S); return S; }, humanDiscard: guarded(humanDiscard), humanKan: guarded(humanKan), humanAddKan: guarded(humanAddKan), humanRiichi: guarded(humanRiichi), canRiichi: canRiichi, humanCall: guarded(humanCall), humanTsumo: guarded(humanTsumo), advance: guarded(advance), repairCounts: repairCounts };
+  root.MJG = { newGame: function () { var S = newGame.apply(null, arguments); repairCounts(S); return S; },
+    humanDiscard: guarded(humanDiscard), humanKan: guarded(humanKan), humanAddKan: guarded(humanAddKan), humanRiichi: guarded(humanRiichi),
+    humanCall: guarded(humanCall), humanTsumo: guarded(humanTsumo), advance: guarded(advance), resume: guarded(resume),
+    canRiichi: canRiichi, canDiscard: canDiscard, kanOptions: kanOptions, nextHandOpts: nextHandOpts, standings: standings, uraInds: uraInds,
+    repairCounts: repairCounts, botDiscard: botDiscard, ROUNDS: ROUNDS, START_POINTS: START_POINTS };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
