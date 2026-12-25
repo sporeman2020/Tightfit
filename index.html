@@ -4535,10 +4535,27 @@ function playTileClick() {
       netRefresh(true);
       if (NET.lobby && NET.seatFree() === 0) netHostBegin();
     }
+    // Relay logins (TURN) for players whose network can't connect browser to browser (most phone networks): Soilguessr's
+    // Cloudflare Worker hands them to tightfit.soilguessr.com, valid an hour. Browsers try a direct connection first and
+    // only use the relay when that fails; without it (the Worker unreachable, or a local copy), PeerJS's defaults.
+    var TF_ICE = null, TF_ICE_AT = 0;
+    function tfLoadIce() {
+      if (TF_ICE && Date.now() - TF_ICE_AT < 45 * 60000) return Promise.resolve(TF_ICE);
+      return fetch("https://soilguessr-turn.soilguessr.workers.dev/ice", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        var s = d && d.iceServers; s = s ? (Array.isArray(s) ? s : [s]) : null;
+        if (s) { TF_ICE = [{ urls: "stun:stun.l.google.com:19302" }].concat(s); TF_ICE_AT = Date.now(); }
+        return TF_ICE;
+      }, function () { return TF_ICE; });
+    }
+    function tfPeer(id) { var o = TF_ICE ? { config: { iceServers: TF_ICE } } : {}; return id ? new Peer(id, o) : new Peer(o); }
+    tfLoadIce();
     function netJoin(room) {
       NET.role = 'client'; NET.room = room; NET.lobby = true;
       netLobbyShow("Joining room " + room + "...");
-      var p = new Peer();
+      tfLoadIce().then(function () { netJoinPeer(room); });
+    }
+    function netJoinPeer(room) {
+      var p = tfPeer();
       NET.peer = p;
       p.on('open', function () {
         var c = p.connect('tf-' + room, { reliable: true });
@@ -4553,7 +4570,7 @@ function playTileClick() {
       NET.room = room; NET.lobby = true; NET.deadline = Date.now() + 90000; NET.mySeat = 0;
       netLobbyShow("Opening room " + room + "...");
       var p;
-      try { p = new Peer('tf-' + room); } catch (err) { netLobbyShow("Peer-to-peer is not available here."); NET.lobby = false; return; }
+      try { p = tfPeer('tf-' + room); } catch (err) { netLobbyShow("Peer-to-peer is not available here."); NET.lobby = false; return; }
       p.on('open', function () { NET.role = 'host'; NET.peer = p; NET.timer = setInterval(netLobbyTick, 500); netRefresh(false); });
       p.on('connection', netAccept);
       p.on('error', function (err) {
