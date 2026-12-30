@@ -206,6 +206,9 @@
   .video-link { position: absolute; inset: 0; z-index: 2; display: block; }
   .video-link:not([href]) { pointer-events: none; }
   .video-link[href] { cursor: pointer; }
+  /* The Frame.io page is larger than the window: its top bar and the comments at the right stay out of view (sizes set in script). */
+  .video-film { position: absolute; inset: 0; z-index: 3; overflow: hidden; background: #000; }
+  .video-film iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; }
   /* Big Dog slides in from the left until it covers about 60% of the Tightfit window, shows a pink-outlined
      message blob, then slides back out. Its size and position are set in script from the window's position. */
   #dogSlide { position: fixed; left: 0; bottom: 0; z-index: 950; pointer-events: none; display: none; }
@@ -420,7 +423,7 @@
   <div class="titlebar"><span class="btns"><button class="btn-win" id="minBtn" aria-label="Minimize">&#9662;</button><button class="btn-win" id="fsBtn" aria-label="Full screen">&#9633;</button><span class="tb-box" aria-hidden="true"></span><span class="menu-clock" id="menuClock"></span></span><span class="name"></span><span class="btns close-right"><button class="btn-win" id="closeBtn" aria-label="Close">x</button></span></div>
   <div class="menubar"><span><u>F</u>ile</span><span><u>E</u>dit</span><span><u>V</u>iew</span><span><u>G</u>o</span><span><u>H</u>elp</span></div>
   <div class="video" role="img" aria-label="Video placeholder, 16:9">
-    <a class="video-link" id="videoLink" target="_blank" rel="noopener noreferrer" aria-label="Open the Tightfit video on Vimeo"></a>
+    <a class="video-link" id="videoLink" target="_blank" rel="noopener noreferrer" aria-label="Watch the Tightfit video"></a>
     <span class="overlay">Tightfit<span class="overlay-sub">a great American Bake Off</span></span>
     <span class="res">16:9</span>
   </div>
@@ -1281,6 +1284,7 @@ Rack: middle</pre>` },
   function setVideo(on) {
     if (on) unlockAchievement("movie");
     videoWin.hidden = !on;
+    if (!on) stopFilm();
     videoTask.classList.toggle("active", on);
   }
   const videoTask = document.createElement("button");
@@ -1290,10 +1294,28 @@ Rack: middle</pre>` },
   videoTask.addEventListener("click", () => setVideo(videoWin.hidden));
   tasks.prepend(videoTask);
   makeMovable(videoWin, videoWin.querySelector(".titlebar"));
-  // Clicking the video opens this Vimeo link in a new tab. Leave it empty until the video is up,
-  // then paste the URL here, e.g. "https://vimeo.com/123456789".
-  const VIMEO_URL = "";
-  if (VIMEO_URL) document.getElementById("videoLink").href = VIMEO_URL;
+  // Clicking the video plays this Frame.io link inside the window (Ctrl or middle click: in a new tab).
+  // Closing the window stops it. Leave the link empty to switch the click off.
+  const VIDEO_URL = "https://next.frame.io/share/ea021984-f0ea-4f5a-8cf7-75ed01e52238/view/c680c3a0-481b-4eb0-8598-f1c666fb842c";
+  function stopFilm() { const f = videoWin.querySelector(".video-film"); if (f) f.remove(); }
+  if (VIDEO_URL) document.getElementById("videoLink").href = VIDEO_URL;
+  document.getElementById("videoLink").addEventListener("click", e => {
+    if (!VIDEO_URL || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault(); stopFilm();
+    const box = document.createElement("div"), f = document.createElement("iframe");
+    box.className = "video-film"; f.title = "Tightfit video"; f.allow = "autoplay; fullscreen; encrypted-media; picture-in-picture"; f.allowFullscreen = true; f.src = VIDEO_URL;
+    box.appendChild(f); videoWin.querySelector(".video").appendChild(box);
+    const fit = () => {   // Frame.io: comments 378px wide, top bar 52px high; laid out at least 1000px wide, then scaled down
+      const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
+      const k = Math.min(1, w / 1000);
+      f.style.width = w / k + 378 + "px"; f.style.height = h / k + 52 + "px"; f.style.transform = "scale(" + k + ") translateY(-52px)";
+    };
+    fit(); new ResizeObserver(fit).observe(box);
+  });
+  // While something on the desk is being dragged, the film lets the mouse through; otherwise the drag would stop at its edge.
+  const filmMouse = on => { const f = videoWin.querySelector(".video-film"); if (f) f.style.pointerEvents = on ? "" : "none"; };
+  window.addEventListener("pointerdown", () => filmMouse(false), true);
+  ["pointerup", "pointercancel", "blur"].forEach(ev => window.addEventListener(ev, () => filmMouse(true), true));
   document.getElementById("closeBtn").addEventListener("click", () => setVideo(false));
   addStartEntry("tightfit.mov", () => setVideo(true));
 
