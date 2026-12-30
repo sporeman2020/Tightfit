@@ -3108,7 +3108,7 @@ Rack: middle</pre>` },
 })();
 </script>
 <script>
-// The tile sounds: a wooden clack when a tile lands on the table, a softer one for a tile you draw ("draw"), a short rattle for a sort ("sort").
+// The tile sounds: a wooden clack when a tile lands on the table, a softer one for a tile you draw ("draw"), a short rattle for a sort ("sort"), low knocks for the count after a win ("yaku", "boom").
 // Silent if audio is unavailable.
 function playTileClick(kind) {
   try {
@@ -3125,6 +3125,12 @@ function playTileClick(kind) {
       s.buffer = window.__tcNoise; f.type = "bandpass"; f.frequency.value = 2100 * k; f.Q.value = 5; g.gain.value = 0.9 * loud; s.connect(f); f.connect(g); g.connect(c.destination); s.start(t); s.stop(t + 0.08);
       o.type = "sine"; o.frequency.setValueAtTime(260 * k, t); o.frequency.exponentialRampToValueAtTime(140 * k, t + 0.07); h.gain.setValueAtTime(0.35 * loud, t); h.gain.exponentialRampToValueAtTime(0.0001, t + 0.09); o.connect(h); h.connect(c.destination); o.start(t); o.stop(t + 0.1);
     };
+    if (kind === "yaku" || kind === "boom") {   // a soft low knock, like a knuckle on the table; "boom" is the deeper last one
+      var t0 = c.currentTime, big = kind === "boom", n = c.createBufferSource(), lp = c.createBiquadFilter(), ng = c.createGain(), lo = c.createOscillator(), lg = c.createGain();
+      n.buffer = window.__tcNoise; lp.type = "lowpass"; lp.frequency.value = big ? 420 : 650; ng.gain.value = 0.45; n.connect(lp); lp.connect(ng); ng.connect(c.destination); n.start(t0); n.stop(t0 + 0.08);
+      lo.type = "sine"; lo.frequency.setValueAtTime(big ? 120 : 165, t0); lo.frequency.exponentialRampToValueAtTime(big ? 42 : 72, t0 + 0.12); lg.gain.setValueAtTime(big ? 0.6 : 0.42, t0); lg.gain.exponentialRampToValueAtTime(0.0001, t0 + (big ? 0.42 : 0.22)); lo.connect(lg); lg.connect(c.destination); lo.start(t0); lo.stop(t0 + 0.45);
+      return;
+    }
     if (kind === "sort") for (var q = 0; q < 6; q++) knock(c.currentTime + q * 0.032, 0.32); else knock(c.currentTime, kind === "draw" ? 0.4 : 1);
   } catch (e) {}
 }
@@ -3318,13 +3324,13 @@ function playTileClick(kind) {
       for (i = 0; i < 16; i++) { l = (lo + hi) / 2; c.setHSL(h, s, l).convertSRGBToLinear(); if (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b < lum) lo = l; else hi = l; }
       return c;
     }
-    var stoneU = { uFaces: { value: texOf(FACES_IMG) }, uStone: { value: texOf(JADE_IMG) }, uDark: { value: null }, uMid: { value: null }, uLight: { value: null } };
+    var stoneU = { uFaces: { value: texOf(FACES_IMG) }, uStone: { value: texOf(JADE_IMG) }, uDark: { value: null }, uMid: { value: null }, uLight: { value: null }, uSpot: { value: 0 } };   // uSpot: how far the tiles outside the spotlight have dimmed
     function stoneHue(h) {   // yellow at the brightness of the others would read as brown, so the hues round it are lighter
       var d = (h % 1 + 1) % 1 - 0.135, y = Math.exp(-d * d / 0.0055);
       stoneU.uDark.value = hueLit(h + 0.03 - 0.035 * y, 0.95, 0.03 + 0.1 * y); stoneU.uMid.value = hueLit(h, 0.8 + 0.12 * y, 0.16 + 0.26 * y); stoneU.uLight.value = hueLit(h - 0.03 + 0.03 * y, 0.7 + 0.2 * y, 0.5 + 0.16 * y);
     }
     stoneHue(tableHue);
-    var TILE_VARY = "varying vec3 vP, vN0, vAx, vAy, vAz, vTone; varying vec4 vCell;\n";
+    var TILE_VARY = "uniform float uSpot; varying vec3 vP, vN0, vAx, vAy, vAz, vTone; varying vec4 vCell;\n";
     var TILE_GLSL = TILE_VARY + "uniform sampler2D uFaces, uStone; uniform vec3 uDark, uMid, uLight;\n" +
       // the edges are rounded by bending the light over them, so the shape itself can stay simple
       "vec3 tileNormal() { vec3 n = normalize(vP - clamp(vP, vec3(-.225, -.325, -.145), vec3(.225, .325, .145))); return normalize(vAx * n.x + vAy * n.y + vAz * n.z); }\n" +
@@ -3342,7 +3348,7 @@ function playTileClick(kind) {
         // your hand is not lit by the room: every face reads as printed, whichever way the tile leans; a tile you may not use is greyed
         if (flat) f = f.replace("#include <map_fragment>", "diffuseColor.rgb = tileSkin() * (.7 + .5 * max(0., dot(tileNormal(), normalize(vec3(-.3, .75, .8))))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))) * .3, vTone.y); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, .9, .52), vTone.x);");
         // on the table: a little darker near the table top, and a warm glow on the tiles being pointed out
-        else f = f.replace("#include <map_fragment>", "diffuseColor.rgb = tileSkin() * mix(.58, 1., smoothstep(-.02, .2, vTone.z)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.05, .82, .34), vTone.x); totalEmissiveRadiance += vec3(.3, .17, .015) * vTone.x * smoothstep(-.4, .4, vN0.z);")
+        else f = f.replace("#include <map_fragment>", "diffuseColor.rgb = tileSkin() * mix(.58, 1., smoothstep(-.02, .2, vTone.z)); float lit = step(1.5, vTone.x), warm = vTone.x * (1. - lit); diffuseColor.rgb *= mix(1., .42, uSpot * (1. - lit)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.05, .82, .34), warm); totalEmissiveRadiance += vec3(.3, .17, .015) * warm * smoothstep(-.4, .4, vN0.z) + diffuseColor.rgb * .3 * lit;")
           .replace("#include <normal_fragment_begin>", "float faceDirection = 1.; vec3 normal = tileNormal(); vec3 geometryNormal = normal;");
         s.fragmentShader = f;
       };
@@ -3480,15 +3486,22 @@ function playTileClick(kind) {
       var g = new THREE.PlaneGeometry(TW * 96 / 60, TH * 128 / 92); g.rotateX(-Math.PI / 2);
       var m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ map: texOf(c), color: 0xffc22e, transparent: true, depthWrite: false }), 60); m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); tableGroup.add(m); return m;
     })();
-    var haloKey = "";
+    var haloKey = "", spotAt = 0, spotMesh = (function () {   // the white spotlight's pool on the table round the tiles of a yaku; pools that overlap run into one
+      var c = canvasOf(128, 128), x = c.getContext("2d"), g = x.createRadialGradient(64, 64, 10, 64, 64, 64); g.addColorStop(0, "#777a78"); g.addColorStop(0.3, "#5c5f5d"); g.addColorStop(0.6, "#343635"); g.addColorStop(0.85, "#111211"); g.addColorStop(1, "#000"); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+      var geo = new THREE.PlaneGeometry(TW * 4.6, TH * 3.7); geo.rotateX(-Math.PI / 2);
+      var m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map: texOf(c), transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }), 40); m.count = 0; m.frustumCulled = false; tableGroup.add(m); return m;
+    })();
     function syncHalos() {
+      var want = GM.lit ? 1 : 0, tick = performance.now(), ease1 = 1 - Math.exp(-Math.min(0.5, Math.max(0, tick - spotAt) / 1000) * 9); spotAt = tick; var was = stoneU.uSpot.value, w = 0; stoneU.uSpot.value = Math.abs(want - was) < 0.02 ? want : was + (want - was) * ease1; var eased = stoneU.uSpot.value !== was;
       var n = 0, key = "", one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(), i, t;
       for (i = 0; i < tiles.length && n < 60; i++) {
-        t = tiles[i]; if (!t.glow || !t.visible || t.go) continue;
+        t = tiles[i]; if (!t.glow || !t.visible) continue;
+        if (t.glow > 1.5) { if (w < 40) { poolM.compose(at.set(t.position.x, 0.01, t.position.z), poolQ.setFromEuler(new THREE.Euler(0, t.rotation.y, 0)), one).toArray(spotMesh.instanceMatrix.array, w++ * 16); key += "w" + t.position.x.toFixed(2) + t.position.z.toFixed(2); } continue; }
+        if (t.go) continue;
         poolM.compose(at.set(t.position.x, 0.008, t.position.z), poolQ.setFromEuler(new THREE.Euler(0, t.rotation.y, 0)), one).toArray(haloMesh.instanceMatrix.array, n * 16); n++; key += t.position.x.toFixed(2) + t.position.z.toFixed(2);
       }
-      if (key === haloKey) return false;
-      haloKey = key; haloMesh.count = n; haloMesh.instanceMatrix.needsUpdate = true; return true;
+      if (key === haloKey) return eased;
+      haloKey = key; spotMesh.count = w; spotMesh.instanceMatrix.needsUpdate = true; haloMesh.count = n; haloMesh.instanceMatrix.needsUpdate = true; return true;
     }
     // a riichi stick lies in front of each player in riichi
     var sticks = [0, 1, 2, 3].map(function (s) {
@@ -3524,6 +3537,8 @@ function playTileClick(kind) {
       ".mj-touch{position:absolute;left:0;right:0;bottom:max(calc(1.4*var(--k)),env(safe-area-inset-bottom));display:flex;justify-content:center;gap:calc(2.6*var(--k));pointer-events:none;z-index:20}.mj-touch .mj-btn{pointer-events:auto;min-width:calc(34*var(--k));height:calc(11*var(--k));font-size:calc(3.9*var(--k))}" +
       ".mj-menu{position:absolute;left:50%;transform:translateX(-50%);display:none;gap:calc(1.4*var(--k));z-index:40}.mj-menu .mj-btn{min-width:calc(26*var(--k));height:calc(11*var(--k));font-size:calc(3.7*var(--k))}" +
       ".mj-hud{font-size:max(12px,calc(2.1*var(--k)));line-height:1.45;background:rgba(0,0,0,.45);padding:.4em .65em;white-space:pre-line;box-sizing:border-box}.mj-hud:empty{display:none}" +
+      ".mj-sub{position:absolute;left:0;top:0;z-index:55;pointer-events:none;white-space:nowrap;font:bold max(22px,calc(4.6*var(--k)))/1.15 MGPixel,monospace;opacity:0;animation:mjSub 1.7s linear both}.mj-sub canvas{display:block;height:2em}.mj-sub.mj-big{font-size:max(28px,calc(6.6*var(--k)));animation-duration:2.1s}.mj-up .mj-sub{font-size:calc(4.6*var(--k))}.mj-up .mj-sub.mj-big{font-size:calc(6.2*var(--k))}@keyframes mjSub{0%{opacity:0;transform:translate(-50%,-70%) scale(.7)}7%{opacity:1;transform:translate(-50%,-100%) scale(1.1)}13%{transform:translate(-50%,-105%) scale(1)}50%{opacity:1;transform:translate(-50%,-170%)}100%{opacity:0;transform:translate(-50%,-300%)}}" +
+      ".mj-hudrow{display:flex;align-items:flex-start;gap:calc(.8*var(--k));font-size:max(12px,calc(2.1*var(--k)))}.mj-hudrow .mj-hud{min-width:0}.mj-clock{flex:none;width:6em;text-align:center}.mj-clock div{position:relative;height:6em}.mj-clock b{display:block;font-weight:normal;font-size:1.3em;line-height:1.25}.mj-clock img,.mj-clock svg{position:absolute;left:0;top:0;width:100%;height:100%}.mj-ch{transform-origin:50px 50px;transition:transform .9s cubic-bezier(.4,0,.2,1)}" +
       ".mj-side{position:absolute;left:calc(1.6*var(--k));top:calc(1.6*var(--k));z-index:20;display:flex;flex-direction:column;align-items:flex-start;gap:calc(1*var(--k));max-width:44%;pointer-events:none}.mj-side>*{pointer-events:auto}.mj-corner{display:flex;gap:calc(1*var(--k))}.mj-corner button{font-size:max(12px,calc(2*var(--k)));font-weight:normal;color:#f3e9d6;background:rgba(0,0,0,.45);border:0;padding:.5em .8em;cursor:pointer}.mj-corner button:hover{background:rgba(0,0,0,.7)}" +
       ".mj-name{position:absolute;left:0;top:0;display:none;transform:translate(-50%,-100%);pointer-events:none;background:rgba(0,0,0,.62);font-size:15px;padding:4px 8px;white-space:nowrap;z-index:30}.mj-name.mj-big{font-size:max(17px,calc(2.7*var(--k)))}" +
       ".mj-seat{position:absolute;left:0;top:0;background:#000;font-size:max(12px,calc(2.4*var(--k)));line-height:1.25;padding:.25em .8em;min-width:calc(21*var(--k));box-sizing:border-box;text-align:center;pointer-events:none;white-space:nowrap;display:none;z-index:10}.mj-seat .mj-pts{color:#d9c3a0;font-size:.76em}.mj-seat .mj-riichi{color:#ff8c1a;font-size:.72em}.mj-seat .mj-who{font-size:.64em;display:flex;align-items:center;justify-content:center;gap:.5em}.mj-seat .mj-who i{width:.75em;height:.75em;background:#2e9e3e}.mj-seat.mj-now{box-shadow:0 0 0 2px #f2d200}.mj-wind{position:relative;display:inline-block}.mj-think .mj-wind::after{content:'...';position:absolute;left:calc(100% + .1em);width:1.2em;text-align:left;overflow:hidden;animation:mjThink 1.5s steps(4,end) infinite}@keyframes mjThink{from{width:0}to{width:1.2em}}" +
@@ -3531,22 +3546,71 @@ function playTileClick(kind) {
       ".mj-sets b{display:block;position:relative;width:calc(5.9*var(--u));height:calc(5.9*var(--u))}.mj-sets b i{position:absolute;left:calc(.85*var(--u));bottom:calc(-.85*var(--u));transform:rotate(-90deg);box-shadow:calc(-.5*var(--u)) 0 0 var(--stone)}.mj-sets b i+i{bottom:calc(3.35*var(--u))}" +
       ".mj-side1 .mj-sets,.mj-side3 .mj-sets{padding:calc(1*var(--u)) 0 calc(1.3*var(--u))}.mj-sets:empty{display:none}.mj-side2 .mj-sets{position:absolute;top:0;left:100%;flex-direction:row;align-items:flex-end;gap:calc(1.6*var(--u));background:#000;padding:calc(.7*var(--u)) calc(1.2*var(--u)) calc(1.2*var(--u))}.mj-side2 .mj-sets+.mj-sets{left:auto;right:100%}.mj-sets .mj-high{margin-top:calc(2.6*var(--u))}" +
       ".mj-start{position:absolute;left:0;right:0;top:14%;text-align:center;font-size:calc(4*var(--k));letter-spacing:.06em;opacity:0;transition:opacity .6s;pointer-events:none;z-index:15;text-shadow:0 2px 0 #000,0 0 12px #000}" +
-      ".mj-result{position:absolute;left:calc(1.6*var(--k));top:calc(1.6*var(--k));z-index:50;display:none;width:min(46%,max(330px,calc(62*var(--k))));box-sizing:border-box;max-height:calc(100% - 3.2*var(--k));overflow:auto;font-size:max(13px,calc(2.15*var(--k)));line-height:1.4;color:#f3e9d6;background:rgba(18,9,4,.62);border:3px solid rgba(42,24,8,.8);box-shadow:inset 0 0 0 2px rgba(107,70,40,.8);padding:.8em 1.05em;user-select:text;-webkit-user-select:text}.mj-result small{opacity:.72;font-size:.82em}" +
+      ".mj-result{position:absolute;left:calc(1.6*var(--k));top:calc(1.6*var(--k));z-index:50;display:none;width:min(46%,max(330px,calc(62*var(--k))));box-sizing:border-box;max-height:calc(100% - 3.2*var(--k));overflow:auto;font-size:max(13px,calc(2.15*var(--k)));line-height:1.4;color:#f3e9d6;background:rgba(18,9,4,.62);border:3px solid rgba(42,24,8,.8);box-shadow:inset 0 0 0 2px rgba(107,70,40,.8);padding:.8em 1.05em;user-select:text;-webkit-user-select:text}.mj-land{animation:mjLand .32s cubic-bezier(.2,1.5,.5,1)}@keyframes mjLand{from{opacity:0;transform:translateX(-1.6em)}}.mj-result small{opacity:.72;font-size:.82em}" +
       ".mj-end{position:absolute;right:calc(2.4*var(--k));bottom:calc(3*var(--k));display:none;flex-wrap:wrap;justify-content:flex-end;gap:calc(1.6*var(--k));z-index:60;animation:mjIn .35s ease-out}.mj-end .mj-btn{min-width:calc(22*var(--k));height:calc(9*var(--k));font-size:calc(3.1*var(--k))}@keyframes mjIn{from{opacity:0;transform:translateY(12px)}}" +
-      ".mj-up .mj-side{max-width:57%}.mj-up .mj-hud{font-size:calc(2.4*var(--k))}.mj-up .mj-corner button{font-size:calc(2.2*var(--k))}.mj-up .mj-result{width:calc(100% - 3.2*var(--k));font-size:calc(2.6*var(--k))}" +   // a phone held upright
-      ".mj-t .mj-start{top:5%}.mj-t .mj-end .mj-btn{min-width:calc(30*var(--k));height:calc(11*var(--k));font-size:calc(3.9*var(--k))}.mj-off,.mj-hide{display:none!important}@media (prefers-reduced-motion:reduce){.mj-lit,.mj-think .mj-wind::after{animation:none}}";
+      ".mj-up .mj-side{max-width:57%}.mj-up .mj-hud,.mj-up .mj-hudrow{font-size:calc(2.4*var(--k))}.mj-up .mj-corner button{font-size:calc(2.2*var(--k))}.mj-up .mj-result{width:calc(100% - 3.2*var(--k));font-size:calc(2.6*var(--k))}" +   // a phone held upright
+      ".mj-t .mj-start{top:5%}.mj-t .mj-end .mj-btn{min-width:calc(30*var(--k));height:calc(11*var(--k));font-size:calc(3.9*var(--k))}.mj-off,.mj-hide{display:none!important}@media (prefers-reduced-motion:reduce){.mj-lit,.mj-think .mj-wind::after{animation:none}.mj-ch{transition:none}.mj-land{animation:none}.mj-sub{animation-name:mjSubStill}}@keyframes mjSubStill{0%,70%{opacity:1;transform:translate(-50%,-105%)}100%{opacity:0;transform:translate(-50%,-105%)}}";
     ov.appendChild(css); ov.classList.add("mj"); if (TOUCH_UI) ov.classList.add("mj-t");
     function div(cls, parent) { var d = document.createElement("div"); d.className = cls || ""; (parent || ov).appendChild(d); return d; }
     var undo = [];   // everything to take back when the table closes
     function listen(el, type, fn, opt) { el.addEventListener(type, fn, opt); undo.push(function () { el.removeEventListener(type, fn, opt); }); }
     function unlit(col) { var n = parseInt(col.slice(1), 16); return "rgb(" + [[n >> 16, 38], [n >> 8 & 255, 25], [n & 255, 15]].map(function (c) { return Math.round(0.24 * c[0] + 0.76 * c[1]); }).join() + ")"; }   // brown with a hint of the button's own colour
-    function panelButton(text, col, fn, enabled) {     // a button that is always there; it only works (and only looks lit) when the move is possible
+    function panelButton(text, col, fn, enabled, uses) {     // a button that is always there; it only works (and only looks lit) when the move is possible. uses(tile): which hand tiles the move is made with
       var on = enabled !== false, b = document.createElement("button");
       b.type = "button"; b.textContent = text; b.disabled = !on; b.className = "mj-btn" + (on ? " mj-lit" : ""); b.style.backgroundColor = on ? col : unlit(col);
       if (on && fn) b.addEventListener("click", fn);
+      if (on && uses) {   // with the mouse on it, the tiles that have no part in the move are greyed for that moment
+        b.addEventListener("pointerenter", function (e) { if (e.pointerType !== "touch") { GM.peek = uses; wake(120); } });
+        b.addEventListener("pointerleave", function () { if (GM.peek === uses) { GM.peek = null; wake(120); } });
+      }
       return b;
     }
-    var side = div("mj-side"), gameHud = div("mj-hud", side);
+    var side = div("mj-side"), hudRow = div("mj-hudrow", side), windClock = div("mj-clock", hudRow), gameHud = div("mj-hud", hudRow);
+    // the wind clock: a white face with the four winds in a thin gold ring, East at the top, then South, West and North as the hands of a clock go. The long red hand is the round wind,
+    // the short blue one the wind of your own seat. It hangs on the wall behind the player across; on a touch screen, which never sees that wall, it is small in the corner
+    var CLOCK_FACE = "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6d49a"/><stop offset=".5" stop-color="#b8964e"/><stop offset="1" stop-color="#7d6230"/></linearGradient><linearGradient id="h" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#d9c68c"/><stop offset=".5" stop-color="#94763a"/><stop offset="1" stop-color="#5c4620"/></linearGradient><radialGradient id="f" cx=".5" cy=".52" r=".5"><stop offset="0" stop-color="#eee8da"/><stop offset=".7" stop-color="#e6dec9"/><stop offset="1" stop-color="#cfc3a4"/></radialGradient></defs>' +
+      '<circle cx="50" cy="50" r="49" fill="url(#g)"/><circle cx="50" cy="50" r="46" fill="url(#h)"/><circle cx="50" cy="50" r="44" fill="url(#f)" stroke="#4a3008" stroke-width=".7"/><g font-family="Yu Mincho,Hiragino Mincho ProN,MS Mincho,Noto Serif CJK JP,SimSun,serif" font-weight="bold" font-size="19" text-anchor="middle" fill="#2b2622">' +
+      [[50, 16.5], [83.5, 50], [50, 83.5], [16.5, 50]].map(function (p, w) { return '<text x="' + p[0] + '" y="' + (p[1] + 6.6) + '">' + "\u6771\u5357\u897f\u5317"[w] + "</text>"; }).join("") + "</g></svg>");
+    var clockShape = [[[-1.7, -8], [-1, 27], [1, 27], [1.7, -8]], [[-2.8, -6], [-2, 16], [2, 16], [2.8, -6]]], clockCol = ["#b23a3c", "#3f5fae"], clockAt = [0, 0], clockTo = [0, 0], clockLast = 0, drawsC = null, drawsTex = null, drawsAt = -1, wallClock = null, wallHands = [];
+    if (TOUCH_UI) windClock.innerHTML = '<div><img alt="" src="' + CLOCK_FACE + '"><svg viewBox="0 0 100 100" aria-hidden="true">' + clockShape.map(function (h, i) { return '<path class="mj-ch" fill="' + clockCol[i] + '" d="M' + h.map(function (p) { return (50 + p[0]) + " " + (50 - p[1]); }).join("L") + 'z"/>'; }).join("") + '<circle cx="50" cy="50" r="3.2" fill="#0a0a0a"/></svg></div><b></b>';
+    else if (typeof sc1 !== "undefined" && sc1) {
+      wallClock = new THREE.Group(); wallClock.position.set(-6.7, -1.1, -14.75); wallClock.scale.setScalar(0.037); wallClock.visible = false; sc1.add(wallClock);
+      var clockTex = new THREE.TextureLoader().load(CLOCK_FACE, function () { wake(200); }); clockTex.anisotropy = 4;
+      var clockFace = new THREE.Mesh(new THREE.CircleGeometry(49, 64), new THREE.MeshBasicMaterial({ map: clockTex, color: 0xcfcabf, fog: false })); wallClock.add(clockFace);
+      // the rim stands out from the wall: a gold ring cut with sharp edges (its side, a bevel, a flat front, a step down to the face), each cut in one flat tone, lit from the upper left
+      [[49.5, -3, 49.5, 3], [49.5, 3, 47.6, 5], [47.6, 5, 45, 5], [45, 5, 43.2, 1]].forEach(function (c) {
+        var pos = [], col = [], nr = c[3] - c[1], nz = c[0] - c[2], nl = Math.hypot(nr, nz), a, k, l;
+        function pt(q, r, z) { var g = q / 48 * Math.PI; pos.push(r * Math.cos(g), r * Math.sin(g), z); }
+        for (a = 0; a < 96; a++) {
+          pt(a, c[0], c[1]); pt(a + 1, c[0], c[1]); pt(a + 1, c[2], c[3]); pt(a, c[0], c[1]); pt(a + 1, c[2], c[3]); pt(a, c[2], c[3]);
+          var g = (a + 0.5) / 48 * Math.PI; l = Math.max(0, (nr * (-0.5 * Math.cos(g) + 0.7 * Math.sin(g)) + nz * 0.5) / nl); for (k = 0; k < 6; k++) col.push(0.25 + 0.55 * l, 0.18 + 0.45 * l, 0.09 + 0.27 * l);
+        }
+        var geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        wallClock.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false })));
+      });
+      var clockPin = new THREE.Mesh(new THREE.CircleGeometry(3, 32), new THREE.MeshBasicMaterial({ color: 0x0a0a0a, fog: false })); clockPin.position.z = 4.5; wallClock.add(clockPin);
+      var shC = document.createElement("canvas"); shC.width = shC.height = 128; var shX = shC.getContext("2d"), shG = shX.createRadialGradient(64, 64, 44, 64, 64, 63); shG.addColorStop(0, "rgba(0,0,0,.85)"); shG.addColorStop(1, "rgba(0,0,0,0)"); shX.fillStyle = shG; shX.fillRect(0, 0, 128, 128);
+      var clockShade = new THREE.Mesh(new THREE.PlaneGeometry(136, 136), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shC), transparent: true, depthWrite: false, fog: false })); clockShade.position.set(5, -7, -2); clockShade.renderOrder = 1; wallClock.add(clockShade);
+      clockShape.forEach(function (h, i) { var m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(h.map(function (p) { return new THREE.Vector2(p[0], p[1]); }))), new THREE.MeshBasicMaterial({ color: clockCol[i], fog: false })); m.position.z = 1.5 + 1.5 * i; wallClock.add(m); wallHands.push(m); });
+      // under it, the number of draws left
+      drawsC = document.createElement("canvas"); drawsC.width = 256; drawsC.height = 128; drawsTex = new THREE.CanvasTexture(drawsC); drawsTex.anisotropy = 4;
+      var drawsMesh = new THREE.Mesh(new THREE.PlaneGeometry(76, 38), new THREE.MeshBasicMaterial({ map: drawsTex, transparent: true, depthWrite: false, fog: false })); drawsMesh.position.set(0, -68, 0); drawsMesh.renderOrder = 2; wallClock.add(drawsMesh);
+      clockFace.onBeforeRender = function () {   // the hands glide to where they belong
+        var now = performance.now(), dt = Math.min(0.1, (now - clockLast) / 1000); clockLast = now;
+        wallHands.forEach(function (m, i) { var d = clockTo[i] - clockAt[i]; if (!d) return; clockAt[i] = Math.abs(d) < 0.3 ? clockTo[i] : clockAt[i] + d * (1 - Math.exp(-dt * 5)); m.rotation.z = -clockAt[i] * Math.PI / 180; wake(60); });
+      };
+    }
+    function setClock(S) {
+      windClock.style.display = S && TOUCH_UI ? "" : "none"; if (wallClock) wallClock.visible = !!S; if (!S) return; setDraws(S.wall.length);
+      [S.roundWind || 0, S.seatWind ? S.seatWind[0] - 27 : 0].forEach(function (w, i) { clockTo[i] += ((w * 90 - clockTo[i]) % 360 + 360) % 360; });   // always forward
+      if (TOUCH_UI) windClock.querySelectorAll(".mj-ch").forEach(function (h, i) { h.style.transform = "rotate(" + clockTo[i] + "deg)"; });
+    }
+    function setDraws(n) {
+      if (n === drawsAt) return; drawsAt = n;
+      if (TOUCH_UI) { windClock.querySelector("b").textContent = n; return; } if (!drawsC) return;
+      var x = drawsC.getContext("2d"); x.clearRect(0, 0, 256, 128); x.font = "bold 104px MGPixel, monospace"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#d8cfb8"; x.fillText(n, 128, 66); drawsTex.needsUpdate = true; wake(120);
+    }
+    setClock(null);
     // Leave asks once more before it closes the table; Full screen is for touch screens whose browser can do it (an iPhone can only do it from the Home Screen)
     var corner = div("mj-corner", side), leaveBtn = document.createElement("button"), fsBtn = document.createElement("button"), leaveT = 0;
     leaveBtn.type = fsBtn.type = "button"; leaveBtn.textContent = "Leave"; fsBtn.textContent = "Full screen"; corner.appendChild(leaveBtn); corner.appendChild(fsBtn);
@@ -3568,23 +3632,24 @@ function playTileClick(kind) {
     var dock = div("mj-dock"), sortBtn = panelButton("Sort", "#c8452f", null, true), callPanel = document.createElement("div"), winPanel = div("mj-box mj-wins");
     sortBtn.classList.remove("mj-lit"); callPanel.className = "mj-box mj-calls";
     // iPhone and iPad (and other touch-only screens): three buttons along the bottom instead of the two boxes.
-    // The left one says Chi/Pon/Kan until one of them (or Riichi) is possible, then it lights up in that call's colour and says which (a short list
+    // The left one (Call, out of sight) waits until one of them (or Riichi) is possible, then it lights up in that call's colour and says which (a short list
     // pops up when more than one is). Sort stays in the middle, and Mahjong wins: Ron on a discard, Tsumo on your own draw.
     var touchRow = div("mj-touch"), claimSlot = div("", touchRow), claimMenu = div("mj-box mj-menu"), mjSlot;
-    if (TOUCH_UI) { touchRow.appendChild(sortBtn); dock.classList.add("mj-off"); winPanel.classList.add("mj-off"); } else { dock.appendChild(sortBtn); dock.appendChild(callPanel); touchRow.classList.add("mj-off"); }
+    if (TOUCH_UI) { touchRow.appendChild(sortBtn); dock.classList.add("mj-off"); winPanel.classList.add("mj-off"); } else { dock.appendChild(callPanel); dock.appendChild(sortBtn); touchRow.classList.add("mj-off"); }
     mjSlot = div("", touchRow);
     function renderTouch(claims, winFn, armed) {
       if (!TOUCH_UI) return;
       claimSlot.innerHTML = ""; mjSlot.innerHTML = ""; claimMenu.innerHTML = "";
       if (!claims.length) GM.claimMenu = false;
       var names = claims.map(function (c) { return c[3].replace("Take ", ""); }).filter(function (n, i, all) { return all.indexOf(n) === i; });
-      var cb = panelButton(armed ? armed[0] : !claims.length ? "Chi/Pon/Kan" : names.length > 1 ? names.join("/") : claims[0][3], armed ? armed[1] : claims.length && names.length === 1 ? claims[0][1] : "#2e9db5", function () {
+      var cb = panelButton(armed ? armed[0] : !claims.length || names.length > 1 ? "Call" : claims[0][3], armed ? armed[1] : claims.length && names.length === 1 ? claims[0][1] : "#2e9db5", function () {
         if (armed) { GM.callArm = null; GM.chiPick = []; GM.riichiMode = false; GM.claimMenu = false; }   // pressed again: never mind
         else if (claims.length === 1) { claims[0][2](); return; }
         else GM.claimMenu = !GM.claimMenu;
         gameRender();
       }, claims.length > 0 || !!armed);
       if (armed) cb.style.outline = "3px solid #ffffff";
+      if (!claims.length && !armed) cb.style.visibility = "hidden";   // nothing to call: no button
       claimSlot.appendChild(cb);
       var mb = panelButton("Mahjong", "#a31919", winFn, !!winFn); if (winFn) mb.style.color = "#fff"; mjSlot.appendChild(mb);
       if (GM.claimMenu && claims.length > 1 && !armed) {
@@ -3592,9 +3657,10 @@ function playTileClick(kind) {
         claimMenu.style.display = "flex";
       } else claimMenu.style.display = "none";
     }
-    function renderIdleActions() {                     // the table opens with every action already on it, all dimmed until there is something to do
+    function renderIdleActions() {                     // before the first turn: Ron and Tsumo dimmed, the calls out of sight until one can be made
       callPanel.innerHTML = ""; winPanel.innerHTML = "";
       [["Chi", "#2e9db5"], ["Pon", "#f2d200"], ["Kan", "#3aa846"], ["Riichi", "#c8452f"]].forEach(function (a) { callPanel.appendChild(panelButton(a[0], a[1], null, false)); });
+      callPanel.style.visibility = "hidden";
       [["Ron", "#c8452f"], ["Tsumo", "#f2d200"]].forEach(function (a) { winPanel.appendChild(panelButton(a[0], a[1], null, false)); });
       renderTouch([], null, null);
     }
@@ -3681,7 +3747,7 @@ function playTileClick(kind) {
       var n = handSize(), k = 1 - Math.exp(-dt * 17), lone = GM.drawnO && handTiles.length % 3 === 2 && handTiles[handTiles.length - 1] === GM.drawnO ? 0.25 : 0; handSee.length = 0;
       handTiles.forEach(function (o, i) {
         var d = i - handHover, up = i === handHover, push = handHover < 0 || up ? 0 : (d < 0 ? -1 : 1) * (Math.abs(d) === 1 ? 0.07 : Math.abs(d) === 2 ? 0.028 : 0);
-        var grey = GM.callArm ? !callUsable(o.tile, o.picked) : !!(GM.blocked && GM.blocked[o.tile]);   // in a call, the tiles it cannot use; on your turn, the tiles you may not throw
+        var grey = GM.peek && !o.dragging ? !(o.picked || GM.peek(o.tile)) : GM.callArm ? !callUsable(o.tile, o.picked) : !!(GM.blocked && GM.blocked[o.tile]);   // in a call, the tiles it cannot use; on your turn, the tiles you may not throw
         var tx = o.dragging ? o.dragX : handX(i, n) + push + (i === n - 1 ? lone : 0), ty = o.dragging ? o.dragY : (up || o.picked ? 0.09 : 0), ts = up || o.dragging ? 1.14 : 1;
         if (o.dragging) { o.x = tx; o.y = ty; } else { o.x += (tx - o.x) * k; o.y += (ty - o.y) * k; if (Math.abs(tx - o.x) + Math.abs(ty - o.y) < 0.0008) { o.x = tx; o.y = ty; } }
         o.s += (ts - o.s) * k; if (Math.abs(ts - o.s) < 0.0008) o.s = ts;
@@ -3691,7 +3757,7 @@ function playTileClick(kind) {
         var a = o.at || { x: o.x, y: 0.7 };
         t.position.set(a.x + (o.x - a.x) * e, a.y + (o.y - a.y) * e + 0.3 * Math.sin(Math.PI * e), up || o.dragging ? 0.12 : 0);
         t.rotation.set(DOWN * (1 - e) - HAND_TILT * e, Math.PI * (o.tile < 0 ? 1 : o.turn), 0);   // from lying face down on the wall to standing
-        var s = HK * o.s * (0.35 + 0.65 * e); t.scale.set(s, s, s); t.dim = grey ? 1 : 0; t.glow = GM.callArm && !grey && !o.picked ? 0.6 : 0; handSee.push(t);
+        var s = HK * o.s * (0.35 + 0.65 * e); t.scale.set(s, s, s); t.dim = grey ? 1 : 0; t.glow = (GM.callArm || GM.peek) && !grey && !o.picked ? 0.6 : 0; handSee.push(t);
       });
       meldSee.forEach(function (t) { t.scale.set(HK * MK, HK * MK, HK * MK); t.position.set(handX(n - 1, n) + 0.55 + lone + t.at, t.low - 0.7, 0); t.rotation.set(-HAND_TILT, t.back ? Math.PI : 0, t.lies ? Math.PI / 2 : 0); handSee.push(t); });
       if (handHover >= 0 && handTiles[handHover] && handTiles[handHover].tile >= 0) {
@@ -3878,7 +3944,7 @@ function playTileClick(kind) {
             if (t.go && !clack && (seat !== 0 || key.charAt(0) === "m")) { clack = true; t.go.then = function () { playTileClick(); }; }   // another player's discard, or a called set, lands on the table
           } else sendTile(t, at[0], y, at[1], rx, ry, 0);
         }
-        t.type = type; t.visible = !(phone && seat === 0 && key.charAt(0) === "m"); now[key] = t; return t;   // on a phone your called sets stand beside your hand instead
+        t.type = type; t.visible = GM.revealed || !(phone && seat === 0 && key.charAt(0) === "m"); now[key] = t; return t;   // on a phone your called sets stand beside your hand instead
       }
       function hold(seat) { var p = seatPt(seat, 0, 5.5); return [p[0], 0.4, p[1], 0, SEAT_YAW[seat]]; }   // where a player's tiles come from
       S.discards.forEach(function (pile, seat) {
@@ -3907,6 +3973,7 @@ function playTileClick(kind) {
     }
     // the newest discard glows, and so does every open tile like the one under the pointer (in your hand or on the table)
     function applyGlow() {
+      if (GM.scoring) return;   // the count after a win lights the tiles itself
       var l = GM.likeType, on = l !== null && l !== undefined && l >= 0, k, t;
       for (k in GM.byKey) { t = GM.byKey[k]; t.glow = on && t.type === l && t.rotation.x < 0 ? 1 : t === GM.lastTile ? 0.75 : 0; }
       (GM.doraPieces || []).forEach(function (t, i) { if (t) t.glow = on && i < GM.doraFlipped && t.type === l ? 1 : 0; });
@@ -3936,9 +4003,23 @@ function playTileClick(kind) {
       ms = 1000 + 1200 * r(); if (r() < 0.25) ms += 700 + 1500 * r();   // now and then it is a hard one
       return S.riichi.some(function (on, p) { return on && p !== s; }) ? ms + 300 + 700 * r() : ms;   // and with someone in riichi every tile needs care
     }
+    // a call is named in the middle of the table in the winner's lettering, whoever makes it, on every player's screen
+    var callUntil = 0;
+    function announce(S) {
+      var was = GM.called, now = [0, 1, 2, 3].map(function (s) { return { m: ((S.melds && S.melds[s]) || []).map(function (m) { return m.type; }), r: !!(S.riichi && S.riichi[s]) }; }), call = null, by = 0;
+      now.over = !!S.over; GM.called = now; if (!was) return;
+      now.forEach(function (n, s) {
+        var o = was[s], k = n.m.length - 1;
+        if (n.r && !o.r) { call = "Riichi"; by = s; }
+        if (n.m.length > o.m.length || (n.m.length === o.m.length && n.m.some(function (t, i) { k = t !== o.m[i] ? i : k; return t !== o.m[i]; }))) { call = n.m[k] === "chi" ? "Chi" : n.m[k] === "pon" ? "Pon" : "Kan"; by = s; }
+      });
+      if (S.over && !was.over && S.result && (S.result.type === "ron" || S.result.type === "tsumo")) { call = S.result.type === "ron" ? "Ron" : "Tsumo"; by = S.result.winner; }
+      if (!call) return;
+      callUntil = performance.now() + 1500; winText(by === 0 ? (NET.role ? chatMyName() : "You") : who(by), call + "!");
+    }
     function playOn(S) {
       if (NET.role === 'client' || GM.stepTimer || !MJG.stepDue(S)) return;
-      var ms = thinkTime(S), s = S.turn;
+      var ms = Math.max(thinkTime(S), callUntil - performance.now() + 450), s = S.turn;   // a call holds the game up while its name is on the screen
       GM.stepTimer = setTimeout(function () { GM.stepTimer = null; if (GM.G !== S || S.over) return; MJG.step(S); gameAfter(); }, ms);
       if (S.phase === "discard" && ms > 1900) GM.museTimer = setTimeout(function () {   // a long think: a tile comes half out of the hand and goes back in
         var row = rows[s], t = row[Math.floor(Math.random() * (row.length - 1))]; if (GM.G !== S || GM.revealed || !t || t.go) return;
@@ -3947,7 +4028,7 @@ function playTileClick(kind) {
     }
     function actKan(t) { if (NET.role === 'client') { NET.toHost({ t: 'act', k: 'kan', tile: t }); return true; } return MJG.humanKan(GM.G, t, 0); }
     function actAddKan(t) { if (NET.role === 'client') { NET.toHost({ t: 'act', k: 'addkan', tile: t }); return true; } return MJG.humanAddKan(GM.G, t, 0); }
-    function statusLine(hint) { gameHud.textContent = (GM.G ? roundText(GM.G) : "") + "\n" + (hint || GM.status || ""); }
+    function statusLine(hint) { setClock(GM.G); gameHud.textContent = (GM.G ? roundText(GM.G) : "") + "\n" + (hint || GM.status || ""); }
     function gameRender() {
       var S = GM.G; if (!S) return;
       syncWall(S); syncRows(S); laySets(S); renderHandBar(S); wake(120);
@@ -3963,20 +4044,23 @@ function playTileClick(kind) {
       if (!callWait) { GM.callArm = null; GM.chiPick = []; }   // the call is armed only while there is one to make
       var ron = function () { actCall(has("ron")[0]); gameAfter(); }, tsumo = function () { actTsumo(); gameAfter(); }, riichi = function () { GM.riichiMode = !GM.riichiMode; gameRender(); };
       if (!canRiichi) GM.riichiMode = false;
+      GM.peek = null;
       if (!TOUCH_UI) {
+        var same = function (x) { return function (t) { return t === x; }; };
         callPanel.innerHTML = ""; winPanel.innerHTML = "";
         // pressing a call button arms it (the game waits); the tiles in your hand that can make it stay lit, and clicking them makes the call.
         // Pressing the same button again turns it off.
         var addCallBtn = function (text, col, key, opts) {
           var on = GM.callArm && GM.callArm.key === key;
-          var b = panelButton(text, col, function () { GM.callArm = on ? null : { key: key, opts: opts }; GM.chiPick = []; gameRender(); }, opts.length > 0);
+          var b = panelButton(text, col, function () { GM.callArm = on ? null : { key: key, opts: opts }; GM.chiPick = []; gameRender(); }, opts.length > 0, key === "chi" ? function (t) { return opts.some(function (o) { return o.seq.indexOf(t) >= 0; }); } : same(S.last && S.last.t));
           if (on) b.style.outline = "3px solid #ffffff";
           callPanel.appendChild(b);
         };
         addCallBtn("Chi", "#2e9db5", "chi", chis); addCallBtn("Pon", "#f2d200", "pon", pons); addCallBtn("Kan", "#3aa846", "kan", kans);
-        var rb = panelButton("Riichi", "#c8452f", riichi, canRiichi); if (GM.riichiMode) rb.style.outline = "3px solid #ffffff"; callPanel.appendChild(rb);
-        ko.closed.forEach(function (qt) { callPanel.appendChild(panelButton("Kan " + tileName(qt), "#3aa846", function () { actKan(qt); gameAfter(); })); });
-        ko.added.forEach(function (qt) { callPanel.appendChild(panelButton("Added Kan " + tileName(qt), "#3aa846", function () { actAddKan(qt); gameAfter(); })); });
+        var rb = panelButton("Riichi", "#c8452f", riichi, canRiichi, function (t) { return MJG.canRiichi(S, 0, t); }); if (GM.riichiMode) rb.style.outline = "3px solid #ffffff"; callPanel.appendChild(rb);
+        ko.closed.forEach(function (qt) { callPanel.appendChild(panelButton("Kan " + tileName(qt), "#3aa846", function () { actKan(qt); gameAfter(); }, true, same(qt))); });
+        ko.added.forEach(function (qt) { callPanel.appendChild(panelButton("Added Kan " + tileName(qt), "#3aa846", function () { actAddKan(qt); gameAfter(); }, true, same(qt))); });
+        callPanel.style.visibility = callPanel.querySelector(".mj-lit") ? "" : "hidden";   // the box is only there while something on it can be used
         Array.prototype.slice.call(callPanel.children, 4).forEach(function (b) { b.classList.add("mj-wide"); });
         winPanel.appendChild(panelButton("Ron", "#c8452f", ron, canRon)); winPanel.appendChild(panelButton("Tsumo", "#f2d200", tsumo, canTsumo));
       } else {
@@ -4008,35 +4092,35 @@ function playTileClick(kind) {
         : seatNameMap()[S.turn] ? "Waiting for " + who(S.turn) : seatName(S.turn) + " is thinking";
       statusLine();
       updateSeats(S);
+      announce(S);
       playOn(S);
       autoAct();
     }
     // the round, the honba and riichi sticks, and the dora (the tile after each indicator)
     function roundText(S) {
-      var dora = (S.doraInd || []).map(function (ind) { return tileName(MJ.doraFrom(ind)); });
-      var me = S.seatWind ? WINDS[S.seatWind[0] - 27] : "", pts = S.points ? Math.round(S.points[0]).toLocaleString("en-US") : "";
-      return WINDS[S.roundWind || 0] + " " + (S.handNo || 1) + " · honba " + (S.honba || 0) + " · sticks " + (S.sticks || 0) + " · tiles left " + S.wall.length +
-        "\nYou: " + me + (pts ? " · " + pts : "") + (dora.length ? " · dora " + dora.join(", ") : "");
+      // only what the table and the clock do not show: your points, and honba and sticks when there are any
+      return (S.points ? Math.round(S.points[0]).toLocaleString("en-US") : "") + (S.honba ? " · honba " + S.honba : "") + (S.sticks ? " · sticks " + S.sticks : "");
     }
     // the end of a hand: everyone's tiles are laid open where they stand (at a draw only the hands that were one tile from winning, and yours),
     // the winning tile a little apart, and after a riichi win the tiles under the dora indicators are turned up beside them
     function revealHands(S) {
-      var r = S.result, show = r.type === 'exhausted' ? (r.tenpai || []).concat([0]) : [0, 1, 2, 3], now = performance.now(), last = GM.lastTile; GM.revealed = true; tiles.forEach(function (t) { t.visible = true; }); laySets(S); handClear(); showName(null); setLikeGlow(null);
+      var r = S.result, show = r.type === 'exhausted' ? (r.tenpai || []).concat([0]) : [0, 1, 2, 3], now = performance.now(), last = GM.lastTile; win = r.type !== 'exhausted'; if (GM.hold) now += 1300; GM.revealed = true; tiles.forEach(function (t) { t.visible = true; }); laySets(S); handClear(); showName(null); setLikeGlow(null);
       [0, 1, 2, 3].forEach(function (s) {
         if (show.indexOf(s) < 0) return;
         var hand = S.hands[s].slice(), won = r.type !== 'exhausted' && r.winner === s && r.tile !== undefined && r.tile !== null ? r.tile : null, at;
         if (won !== null && r.type === 'tsumo' && (at = hand.indexOf(won)) >= 0) hand.splice(at, 1);
         hand.sort(function (a, b) { return a - b; });
         var list = won === null ? hand : hand.concat([won]), n = hand.length;
+        var after = win ? (s - r.winner + 4) % 4 : 0, start = now + (after ? 1250 + 380 * (after - 1) : 120), step = win && !after ? 45 : 26;   // a win: the winner's hand folds down first, tile by tile, then the others' one player after another
         list.forEach(function (type, i) {
           var t = rows[s][i], p = seatPt(s, (i - (n - 1) / 2) * TW + (i === n ? 0.2 : 0), 4.9);
           if (!t) { t = addTile(type); var from = rowSpot(s, i, list.length); t.position.set(from[0], from[1], from[2]); t.rotation.set(0, SEAT_YAW[s], 0); if (i === n && last && r.type === 'ron') { t.position.copy(last.position); t.rotation.copy(last.rotation); } rows[s].push(t); }
-          t.type = type; sendTile(t, p[0], TD / 2, p[1], UP, SEAT_YAW[s], 420, i === n ? 0.7 : 0.12, now + 120 + 26 * i); if (i === n) t.glow = 0.75;
+          t.type = type; sendTile(t, p[0], TD / 2, p[1], UP, SEAT_YAW[s], 420, i === n ? 0.7 : 0.06, start + step * i); if (i === n) t.glow = 2;
         });
       });
       (r.uraInd || []).forEach(function (type, i) {
         var w = GM.deadSeat, t = wallTiles[34 * w + 2 * DORA_AT[i] + 1], top = GM.doraPieces && GM.doraPieces[i]; if (!t || !top) return;
-        var p = seatPt(w, 0, TH + 0.05); t.type = type; sendTile(t, t.position.x + p[0], TD / 2, t.position.z + p[1], UP, w === 2 ? 0 : SEAT_YAW[w], 460, 0.5, now + 500 + 180 * i);
+        var p = seatPt(w, 0, TH + 0.05); t.type = type; (GM.uraPieces = GM.uraPieces || [])[i] = t; sendTile(t, t.position.x + p[0], TD / 2, t.position.z + p[1], UP, w === 2 ? 0 : SEAT_YAW[w], 460, 0.5, now + (win ? 1000 : 500) + 180 * i);
       });
     }
     // the hand result: who won and how, every yaku with its han, fu and points, the dora, and everyone's points
@@ -4050,7 +4134,7 @@ function playTileClick(kind) {
         if (right !== undefined) { var b = document.createElement("span"); b.textContent = right; b.style.whiteSpace = "nowrap"; d.appendChild(b); }
         box.appendChild(d); return d;
       }
-      var head = "font-size:1.3em;color:#f2d200;margin-bottom:.35em;", list = function (a) { return a.map(who).join(", "); }, yaku = function (y, right) { row(y.en || y.name, right, "", y.en && y.en.toLowerCase() !== y.name.toLowerCase() ? y.name + " " + y.jp : y.jp); };
+      var head = "font-size:1.3em;color:#f2d200;margin-bottom:.35em;", list = function (a) { return a.map(who).join(", "); }, yaku = function (y, right) { row(y.en || y.name, right, "", y.en && y.en.toLowerCase() !== y.name.toLowerCase() ? y.name + " " + y.jp : y.jp).className = "mj-beat"; };
       if (r.type === "exhausted") {
         row("Draw: the wall ran out", undefined, head);
         if (r.nagashi && r.nagashi.length) row("Mangan at Draw", list(r.nagashi), "color:#9fe3a1;", "Nagashi mangan 流し満貫");
@@ -4063,7 +4147,7 @@ function playTileClick(kind) {
         if (r.yakuman && r.yakuman.length) r.yakuman.forEach(function (y) { yaku(y, y.double ? "double yakuman" : "yakuman"); });
         else (r.yaku || []).forEach(function (y) { yaku(y, y.han + " han"); });
         var val = r.yakuman && r.yakuman.length ? r.limit : (r.fu + " fu " + r.han + " han" + (r.limit ? " · " + r.limit : ""));
-        row(val, (r.value || 0).toLocaleString("en-US"), "margin-top:.4em;color:#9fe3a1;font-size:1.12em;");
+        row(val, (r.value || 0).toLocaleString("en-US"), "margin-top:.4em;color:#9fe3a1;font-size:1.12em;").className = "mj-beat";
         if (r.honba) row("Honba " + r.honba, "+" + (300 * r.honba).toLocaleString("en-US"));
         if (r.sticks) row("Riichi sticks", "+" + (1000 * r.sticks).toLocaleString("en-US"));
       }
@@ -4080,6 +4164,93 @@ function playTileClick(kind) {
       if (NET.role === 'client') row(nx.gameOver ? "The host can start a new game" : "Waiting for the host to deal the next hand", undefined, "margin-top:.6em;opacity:.8;font-size:.88em;");
     }
     // what to do next, a couple of seconds after a hand: the next hand (or another game) for the host, Rejoin for a player who joined, and Leave
+    // the tiles on the table that make a yaku: its sets, the tiles of a kind, the winning tile, or the whole hand
+    function yakuTiles(S, id) {
+      var r = S.result, w = r.winner, closed = rows[w].slice(), melds = S.melds[w] || [], all, k, extra = [];
+      var laid = melds.map(function (m, row) { var a = []; for (k in GM.byKey) if (k.indexOf("m" + w + ":" + row + ":") === 0) a.push(GM.byKey[k]); return a; });
+      all = laid.reduce(function (a, b) { return a.concat(b); }, closed.slice());
+      function kind(f) { return all.filter(function (t) { return f(t.type); }); }
+      function sets(f) {   // the sets that count, each found among the open tiles
+        var pool = closed.slice(), g = r.sets || [], n = g.length - melds.length, out = [];
+        g.forEach(function (s, i) {
+          var a = i >= n ? laid[i - n] || [] : (s.kind === "seq" ? [s.t, s.t + 1, s.t + 2] : [s.t, s.t, s.t]).map(function (x) { for (var j = 0; j < pool.length; j++) if (pool[j].type === x) return pool.splice(j, 1)[0]; return null; }).filter(Boolean);
+          if (f(s, i, g)) out = out.concat(a);
+        });
+        return out;
+      }
+      function seq(s) { return s.kind === "seq"; } function trip(s) { return s.kind === "trip"; } function of(t) { return function (s) { return trip(s) && s.t === t; }; }
+      function starts(g, f) { return g.filter(f).map(function (s) { return s.t; }); }
+      function ends(t) { return t >= 27 || t % 9 === 0 || t % 9 === 8; }
+      function three(f) { return sets(function (s, i, g) { var at = starts(g, f); return f(s) && s.t < 27 && [0, 9, 18].every(function (o) { return at.indexOf(s.t % 9 + o) >= 0; }); }); }   // the same set in all three suits
+      switch (id) {
+        case "riichi": case "doubleRiichi": for (k in GM.byKey) if (k.indexOf("d" + w + ":" + S.riichiAt[w] + ":") === 0) extra.push(GM.byKey[k]); return extra.length ? extra : all;   // the tile that lies sideways
+        case "ippatsu": case "haitei": case "houtei": case "rinshan": case "chankan": return closed.slice(-1);   // the winning tile lies last
+        case "pinfu": case "ryanpeikou": return sets(seq);
+        case "iipeikou": return sets(function (s, i, g) { return seq(s) && !s.open && starts(g, seq).filter(function (t) { return t === s.t; }).length > 1; });
+        case "haku": return sets(of(31)); case "hatsu": return sets(of(32)); case "chun": return sets(of(33));
+        case "seatWind": return sets(of(S.seatWind[w])); case "roundWind": return sets(of(27 + (S.roundWind || 0)));
+        case "sanshoku": return three(seq); case "sanshokuDoukou": return three(trip);
+        case "ittsu": return sets(function (s, i, g) { var at = starts(g, seq), u = Math.floor(s.t / 9) * 9; return seq(s) && s.t % 3 === 0 && [0, 3, 6].every(function (o) { return at.indexOf(u + o) >= 0; }) && g.slice(0, i).every(function (q) { return !seq(q) || q.t !== s.t; }); });
+        case "toitoi": return sets(trip); case "sanankou": return sets(function (s) { return trip(s) && s.concealed; }); case "sankantsu": return sets(function (s) { return s.kan; });
+        case "chanta": case "junchan": return kind(ends);
+        case "shousangen": case "daisangen": return kind(function (t) { return t >= 31; });
+        case "shousuushii": case "daisuushii": return kind(function (t) { return t >= 27 && t < 31; });
+        case "suuankou": return kind(function (t) { return kind(function (u) { return u === t; }).length > 2; });
+        case "dora": case "uraDora":
+          var ind = (id === "dora" ? r.doraInd : r.uraInd) || [], hit = ind.map(function (i) { return MJ.doraFrom(i); }); extra = (id === "dora" ? GM.doraPieces : GM.uraPieces) || [];
+          return kind(function (t) { return hit.indexOf(t) >= 0; }).concat(extra.filter(function (t, i) { return t && i < ind.length; }));   // and the indicators
+      }
+      return all;   // the whole hand
+    }
+    function lightUp(list) {   // these tiles rise a little in a white spotlight while the others dim; the ones before go down again
+      var now = performance.now(), was = GM.lit || [];
+      function to(t, y, arc) { var d = t.go ? t.go.b : [t.position.x, 0, t.position.z, t.rotation.x, t.rotation.y]; t.go = null; sendTile(t, d[0], y, d[2], d[3], d[4], 260, arc, now); }
+      tiles.forEach(function (t) { t.glow = 0; });
+      GM.lit = (list || []).map(function (t) { var o = was.filter(function (q) { return q[0] === t; })[0]; return [t, o ? o[1] : (t.go ? t.go.b[1] : t.position.y)]; });
+      was.forEach(function (q) { if (!list || list.indexOf(q[0]) < 0) to(q[0], q[1], 0); });
+      GM.lit.forEach(function (q) { q[0].glow = 2; to(q[0], q[1] + 0.07, 0.04); });
+      if (!list) GM.lit = null; GM.shadows = true; wake(400);
+    }
+    // a line in the winner's lettering that pops up over these tiles, moves up and fades out
+    function subtitle(text, list, big) {
+      var hand = list.filter(function (t) { return rows[GM.focus === 0 ? 0 : GM.G.result.winner].indexOf(t) >= 0; }), x = 0, y = 1e9, v = new THREE.Vector3(), e = div("mj-sub" + (big ? " mj-big" : "")); if (hand.length) list = hand;
+      list.forEach(function (t) { var d = t.go ? t.go.b : [t.position.x, t.position.y, t.position.z]; v.set(d[0], 0.5, d[2]).project(cam2); x += (v.x + 1) / 2 * innerWidth / list.length; y = Math.min(y, (1 - v.y) / 2 * innerHeight); });
+      // drawn like the winner's name: yellow, a white edge, a black one round it and its black depth down to the right
+      var c = document.createElement("canvas"), g = c.getContext("2d"), px = 80, font = "bold " + px + "px MGPixel, monospace", k; e.setAttribute("aria-label", text); g.font = font; c.width = Math.ceil(g.measureText(text).width) + 80; c.height = 2 * px;
+      g.font = font; g.textBaseline = "middle"; g.lineJoin = "round"; g.strokeStyle = "#000"; g.lineWidth = px * 0.2;
+      for (k = 10; k >= 0; k--) g.strokeText(text, 24 + 3 * k, px * 0.82 + 3 * k);
+      g.lineWidth = px * 0.09; g.strokeStyle = "#fff"; g.strokeText(text, 24, px * 0.82); g.fillStyle = "#f2d200"; g.fillText(text, 24, px * 0.82); e.appendChild(c);
+      var w = e.offsetWidth / 2 * 1.1 + 8; e.style.left = Math.max(w, Math.min(innerWidth - w, x)) + "px"; e.style.top = Math.max(e.offsetHeight * 3.2, Math.min(innerHeight - 8, y - 6)) + "px";
+      setTimeout(function () { e.remove(); }, big ? 2150 : 1750);
+    }
+    // the count after a win: every yaku pops up over its tiles with a knock while its line drops into the box, then what the hand is worth, then the winner. A click or a tap on the table skips to the end
+    function showScore(S) {
+      var r = S.result, list = Array.prototype.slice.call(resultPanel.children), at = 0, ym = r.yakuman && r.yakuman.length ? r.yakuman : null, name = r.winner === 0 ? (NET.role ? chatMyName() : "You") : who(r.winner);
+      var beats = (ym || r.yaku || []).map(function (y) { return [y.en || y.name, ym ? (y.double ? "double yakuman" : "yakuman") : y.han + " han", y.id]; }), each = Math.max(750, Math.min(1200, 6500 / (beats.length || 1)));
+      // what each one adds to the hand's worth: the points with it less the points without it. One that adds nothing (the limit was reached already) shows its han
+      var han = 0, worth = 0;
+      function pay(b) { function up(x) { return Math.ceil(x / 100) * 100; } return r.type === "ron" ? up(b * (r.dealer ? 6 : 4)) : r.dealer ? 3 * up(2 * b) : up(2 * b) + 2 * up(b); }
+      beats.forEach(function (b, i) { var y = (ym || r.yaku)[i]; han += ym ? (y.double ? 2 : 1) : y.han; var w = pay(ym ? 8000 * han : MJ.basePoints(han, r.fu).base); b[1] = "+" + (w > worth ? (w - worth).toLocaleString("en-US") : b[1]); worth = w; });
+      beats.push([r.limit || r.fu + " fu " + r.han + " han", (r.value || 0).toLocaleString("en-US") + " points"]);
+      var first = resultPanel.querySelector(".mj-beat"), from = first ? list.indexOf(first) : list.length;
+      list.slice(from).forEach(function (d) { d.style.visibility = "hidden"; });
+      function show(d) { if (d && d.style.visibility) { d.style.visibility = ""; d.classList.add("mj-land"); } }
+      function end() { if (!GM.scoring) return; GM.scoring = null; clearTimeout(GM.endTimer); if (GM.hold) { GM.hold = GM.focus = null; camTurn = focTurn; } list.forEach(show); lightUp(null); lightWin(); winText(name); GM.endTimer = setTimeout(showEnd, 1500); }
+      function lightWin() { var t = rows[r.winner][S.hands[r.winner].length - (r.type === "tsumo" ? 1 : 0)]; if (t) t.glow = 2; }   // the winning tile stays in the light
+      function beat() {
+        if (at === beats.length && GM.hold) {   // another player's win: back above your own tiles, and what the hand did to your points
+          var mine = (r.delta || [0])[0]; at++; lightUp(null); GM.focus = 0;
+          GM.endTimer = setTimeout(function () { subtitle((NET.role ? chatMyName() : "You") + "  " + (mine < 0 ? "-" : "+") + Math.abs(mine).toLocaleString("en-US"), rows[0], true); playTileClick(mine ? "boom" : "yaku"); GM.endTimer = setTimeout(beat, 1900); }, 1500);
+          return;
+        }
+        if (at >= beats.length) { end(); return; }
+        show(list[from + at]); var last = !beats[at][2], on = last ? rows[r.winner] : yakuTiles(S, beats[at][2]);
+        lightUp(last ? null : on); if (last) lightWin(); subtitle(beats[at][0] + "  " + beats[at][1], on.length ? on : rows[r.winner], last); playTileClick(last ? "boom" : "yaku"); at++;
+        GM.endTimer = setTimeout(beat, at === beats.length ? 1800 : each);
+      }
+      GM.scoring = end; beat();
+    }
+    listen(ov, "pointerdown", function (e) { if (GM.scoring && (e.target === rend.domElement || resultPanel.contains(e.target))) GM.scoring(); });
     function showEnd() {
       endBar.innerHTML = ""; endBar.style.display = "flex";
       var over = GM.G && GM.G.result && MJG.nextHandOpts(GM.G).gameOver;
@@ -4099,12 +4270,12 @@ function playTileClick(kind) {
     function clearHand() {   // a table with nothing played on it yet
       [GM.stepTimer, GM.museTimer, GM.autoTimer, GM.endTimer].forEach(function (t) { if (t) clearTimeout(t); });
       GM.stepTimer = GM.museTimer = GM.autoTimer = GM.endTimer = null; GM.G = null; GM.started = GM.revealed = GM.riichiMode = GM.claimMenu = GM.dealing = false; GM.lastHandLen = GM.previewN = undefined;
-      GM.callArm = GM.byKey = GM.likeType = GM.doraPieces = GM.liveJx = GM.deadJx = GM.lastTile = GM.drawnO = GM.drawnFrom = GM.tookAt = GM.overAt = null;
+      GM.hold = GM.focus = GM.lit = GM.uraPieces = GM.scoring = GM.called = GM.peek = GM.callArm = GM.byKey = GM.likeType = GM.doraPieces = GM.liveJx = GM.deadJx = GM.lastTile = GM.drawnO = GM.drawnFrom = GM.tookAt = GM.overAt = null;
       GM.chiPick = []; GM.throwFrom = []; GM.doraFlipped = GM.wallGone = GM.deadGone = 0; GM.blocked = {}; GM.status = "";
     }
     function resetTable(dealer) {
       clearHand(); rows = [[], [], [], []]; deal = []; buildWalls(); handClear(); showName(null); winText(null);
-      sticks.forEach(function (m) { m.visible = false; }); resultPanel.style.display = endBar.style.display = "none"; gameHud.textContent = "";
+      sticks.forEach(function (m) { m.visible = false; }); resultPanel.style.display = endBar.style.display = "none"; gameHud.textContent = ""; setClock(null);
       [side, dock, winPanel, touchRow].forEach(function (el) { el.classList.remove("mj-hide"); }); seats.forEach(function (b) { b.el.style.display = "none"; });
       starter = dealer; arrowDone = false; westSet = false; arrowGroup.visible = true; tableGroup.visible = false; startLbl.style.opacity = "0"; GM.again = true;   // (from the second hand on the room and the players are simply there)
       t0 = performance.now(); topMode = false; GM.shadows = true; renderIdleActions(); layout();
@@ -4112,12 +4283,12 @@ function playTileClick(kind) {
     // debug: a bot plays your seat (paced, so the table can be watched)
     function autoAct() {
       var S = GM.G;
-      if (!GM.autoSelf || !S || S.over || NET.role === 'client' || GM.autoTimer) return;
+      if (!GM.autoSelf || !S || S.over || NET.role === 'client' || GM.autoTimer || GM.callArm || GM.riichiMode) return;   // a call button that is pressed stops this too
       var mine = (S.phase === "discard" && S.turn === 0) || (S.phase === "call" && S.queue.length && S.queue[0].player === 0);
       if (!mine) return;
       GM.autoTimer = setTimeout(function () {
         GM.autoTimer = null;
-        var S2 = GM.G; if (!S2 || S2.over || !GM.autoSelf) return;
+        var S2 = GM.G; if (!S2 || S2.over || !GM.autoSelf || GM.callArm || GM.riichiMode) return;
         if (S2.phase === "call" && S2.queue[0] && S2.queue[0].player === 0) {
           MJG.humanCall(S2, S2.queue[0].opts.filter(function (o) { return o.type === "ron"; })[0] || null, 0);
         } else if (S2.phase === "discard" && S2.turn === 0) {
@@ -4538,13 +4709,16 @@ function playTileClick(kind) {
       if (GM.revealed) {   // after a hand: the free space beside the result box, or below it on a narrow screen, for the slow walk round the table
         var box = resultPanel.getBoundingClientRect(), beside = walkView({ l: box.width ? box.right + 1.4 * U : 0, t: 3 * U, r: W - 2 * U, b: H - 4 * U }), under = walkView({ l: 2 * U, t: box.bottom + 1.4 * U, r: W - 2 * U, b: H - 13 * U });
         VIEW.end = under.d < beside.d ? under : beside;
+        // above one player's open tiles, in the same free space (worked out for your own seat; the camera turns it to theirs)
+        var spot = [[-5.7, 0, 3.6], [5.7, 0, 3.6], [-5.7, 0, 6], [5.7, 0, 6]], one = fitView(56, [0, 0, 4.7], spot, { l: box.width ? box.right + 2 * U : 4 * U, t: 12 * U, r: W - 4 * U, b: H - 12 * U }), two = fitView(56, [0, 0, 4.7], spot, { l: 3 * U, t: (box.width ? box.bottom : 0) + 6 * U, r: W - 3 * U, b: H - 10 * U });
+        VIEW.tiles = box.width && two.d < one.d ? two : one;
       }
-      var all = phone ? corners(4.4, -4, 3.97, 0.6) : corners(5.85, -5.5, 5.85, 0.6), end = VIEW && VIEW.end;
+      var all = phone ? corners(4.4, -4, 3.97, 0.6) : corners(5.85, -5.5, 5.85, 0.6), end = VIEW && VIEW.end, over = VIEW && VIEW.tiles;
       var tall = Math.max(0, Math.min(1, ((a.b - a.t) / (a.r - a.l) - 0.85) / 0.7));   // a screen held upright looks down more steeply, so the table fills more of it
       VIEW = {
         mid: fitView(44.5 + 25 * tall, [0, 0, 0], all, a),
         low: fitView(31, [0, 0.6, 0], corners(5.6, -5.5, 5.2, 0.5).concat([[0, 3.6, -9.3]]), a),
-        top: fitView(90, [0, 0, 0], corners(5.85, -5.85, 5.85), a), end: end
+        top: fitView(90, [0, 0, 0], corners(5.85, -5.85, 5.85), a), end: end, tiles: over
       };
       fitCam.position.copy(VIEW.mid.p); fitCam.lookAt(VIEW.mid.at); fitCam.updateMatrixWorld(); fitV.set(-5.4, 0.8, -3.7).project(fitCam); tight = (fitV.x + 1) / 2 * W - VIEW.mid.x < Math.max(23 * K, 100);
       wake(200);
@@ -4564,14 +4738,15 @@ function playTileClick(kind) {
     // the figures: full from your seat, gone when you look straight down, and on the walk round the table they turn to you and fade when you pass behind them
     var figIn = 0;
     function shadeFigures() {
-      var c = Math.hypot(camP.x, camP.z) || 1, moved = false, high = Math.atan2(camP.y, c) * 180 / Math.PI;
+      var c = Math.hypot(camP.x, camP.z) || 1, moved = false, round = Math.max(camEnd, camFoc), high = Math.atan2(camP.y, c) * 180 / Math.PI;
       figures.forEach(function (f, i) {
-        var p = f.m.position, near = (camP.x * p.x + camP.z * p.z) / (c * Math.hypot(p.x, p.z)), o = 0.62 * figIn * (1 - ease((high - 50) / 15)) * (1 - camEnd * ease((near - 0.1) / 0.45)), d = Math.atan2(camP.x - p.x, camP.z - p.z) - f.yaw;
-        d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; f.m.rotation.y = f.yaw + d * camEnd;
+        var p = f.m.position, near = (camP.x * p.x + camP.z * p.z) / (c * Math.hypot(p.x, p.z)), o = 0.62 * figIn * (1 - ease((high - 50) / 15)) * (1 - round * ease((near - 0.1) / 0.45)), d = Math.atan2(camP.x - p.x, camP.z - p.z) - f.yaw;
+        d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; f.m.rotation.y = f.yaw + d * round;
         if (Math.abs(seatMats[i].opacity - o) > 0.002) { seatMats[i].opacity = o; moved = true; } f.m.visible = seatMats[i].opacity > 0.004;
       });
       return moved;
     }
+    var camFoc = 0, focTurn = 0, focTick = 0, focAt = null;   // GM.focus: the seat whose tiles the camera is above (after another player's win), how far it has got there and round to
     var walkAt = null;   // where the walk looks from; it slides over when the result box comes in or the window changes
     function walkFrom(e, dt) {
       if (!walkAt) return walkAt = { p: e.p.clone(), at: e.at.clone(), x: e.x, y: e.y };
@@ -4586,7 +4761,14 @@ function playTileClick(kind) {
       camP.copy(V.mid.p).lerp(V.low.p, camLow * 0.6); camL.copy(V.mid.at).lerp(V.low.at, camLow * 0.6); x = V.mid.x + (V.low.x - V.mid.x) * camLow * 0.6; y = V.mid.y + (V.low.y - V.mid.y) * camLow * 0.6;
       camL.x += camSide * 5; camL.y += Math.abs(camSide) * 1.2;
       k = ease(camTop); camP.lerp(V.top.p, k); camL.lerp(V.top.at, k); x += (V.top.x - x) * k; y += (V.top.y - y) * k;
-      if (GM.revealed && V.end) {   // after the hand the camera walks slowly round the table (for a minute and a half, then it rests)
+      var real = Math.min(1, Math.max(0, performance.now() - focTick) / 1000); focTick += real === 1 ? performance.now() - focTick : real * 1000;   // by the clock, not by the frames, so a slow device gets there in time too
+      camFoc = toward(camFoc, GM.revealed && GM.focus !== null && GM.focus !== undefined ? 1 : 0, real, 3.4); focTurn = toward(focTurn, GM.revealed && GM.focus ? SEAT_YAW[GM.focus] : 0, real, 3.4);
+      if (camFoc && V.tiles) {   // round the table to that seat, and down over the tiles
+        if (!focAt) focAt = { p: V.tiles.p.clone(), at: V.tiles.at.clone(), x: V.tiles.x, y: V.tiles.y };
+        k = 1 - Math.exp(-real * 3); focAt.p.lerp(V.tiles.p, k); focAt.at.lerp(V.tiles.at, k); focAt.x += (V.tiles.x - focAt.x) * k; focAt.y += (V.tiles.y - focAt.y) * k;
+        camP.lerp(focAt.p, camFoc); camL.lerp(focAt.at, camFoc); x += (focAt.x - x) * camFoc; y += (focAt.y - y) * camFoc; camP.applyAxisAngle(camUp, focTurn); camL.applyAxisAngle(camUp, focTurn);
+      } else focAt = null;
+      if (GM.revealed && V.end && !GM.hold) {   // after the hand the camera walks slowly round the table (for a minute and a half, then it rests)
         GM.back = null; camEnd = toward(camEnd, 1, dt, 1.1); camTurn += dt * 0.13 * camEnd * (GM.turned = (GM.turned || 0) + dt, GM.turned < 90 ? 1 : 0); walk(walkFrom(V.end, dt));
       } else if (camEnd && V.end) {   // the next hand: from wherever the walk had got to, back to your seat
         if (!GM.back) GM.back = { a: camTurn - Math.round(camTurn / (2 * Math.PI)) * 2 * Math.PI, e: camEnd, t: 0 };
@@ -4600,16 +4782,16 @@ function playTileClick(kind) {
       cam2.position.copy(camP); cam2.lookAt(camL); cam2.aspect = innerWidth / innerHeight; cam2.setViewOffset(innerWidth, innerHeight, x, y, innerWidth, innerHeight); cam2.updateMatrixWorld();
       lamp.position.y = Math.max(8.2, camP.y + 1); return true;   // the lamp always hangs above your eyes
     }
-    var camV = new THREE.Vector3();
+    var camV = new THREE.Vector3(), camUp = new THREE.Vector3(0, 1, 0);
 
     // ---- WINNER, floating over the table: yellow with a white and then a black outline, a black depth behind it, and the player's name below ----
-    var winMesh = null, winAt = 0;
-    function winText(name) {
+    var winMesh = null, winAt = 0, winFor = 0;   // winFor: a call's name goes away again after this long, the winner's stays
+    function winText(name, call) {
       if (winMesh) { sc2.remove(winMesh); winMesh.geometry.dispose(); winMesh.material.map.dispose(); winMesh.material.dispose(); winMesh = null; }
       if (name === null) return;
       var c = canvasOf(1024, 1024), x = c.getContext("2d"), pos = [], uv = [], idx = [], i;
       [0, 512].forEach(function (y0) {   // the top half in colour, the bottom half its black shape for the depth
-        [["WINNER", 200, 190], [name, 104, 400]].forEach(function (w) {
+        [[call ? call.toUpperCase() : "WINNER", 200, 190], [name, 104, 400]].forEach(function (w) {
           var px = w[1]; x.font = "bold " + px + "px MGPixel, monospace"; px = Math.floor(px * Math.min(1, 900 / x.measureText(w[0]).width)); x.font = "bold " + px + "px MGPixel, monospace"; x.textAlign = "center"; x.textBaseline = "middle"; x.lineJoin = "round";
           x.lineWidth = px * 0.2; x.strokeStyle = "#000"; x.strokeText(w[0], 512, y0 + w[2]); if (y0) return;
           x.lineWidth = px * 0.09; x.strokeStyle = "#fff"; x.strokeText(w[0], 512, w[2]); x.fillStyle = "#f2d200"; x.fillText(w[0], 512, w[2]);
@@ -4617,10 +4799,11 @@ function playTileClick(kind) {
       });
       for (i = 11; i >= 0; i--) { var o = pos.length / 3, dx = i * 0.022, v = i ? 0 : 0.5; [[-3, -1.5], [3, -1.5], [3, 1.5], [-3, 1.5]].forEach(function (p, q) { pos.push(p[0] + dx, p[1] - dx, -i * 0.03); uv.push(q === 1 || q === 2 ? 1 : 0, v + (q > 1 ? 0.5 : 0)); }); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
       var g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-      var t = texOf(c); t.encoding = THREE.sRGBEncoding; winMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); winMesh.renderOrder = 5; sc2.add(winMesh); winAt = performance.now();
+      var t = texOf(c); t.encoding = THREE.sRGBEncoding; winMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); winMesh.renderOrder = 5; sc2.add(winMesh); winAt = performance.now(); winFor = call ? 1500 : 0;
     }
     function stepWin(now) {
-      if (!winMesh) return; var k = Math.min(1, (now - winAt) / 650) - 1, s = 1 + 2.7 * k * k * k + 1.7 * k * k;
+      if (!winMesh) return; if (winFor && now - winAt > winFor) { winText(null); wake(60); return; }
+      var k = Math.min(1, (now - winAt) / (winFor ? 380 : 650)) - 1, s = (1 + 2.7 * k * k * k + 1.7 * k * k) * (winFor ? Math.min(1, (winFor - now + winAt) / 180) : 1);
       winMesh.scale.setScalar(Math.max(0.001, s)); winMesh.position.set(0, 2.5 + 0.1 * Math.sin((now - winAt) / 700), 0); winMesh.quaternion.copy(cam2.quaternion); wake(40);
     }
 
@@ -4667,12 +4850,12 @@ function playTileClick(kind) {
       arrowDone = true; arrowGroup.visible = false; tableGroup.visible = true; if (!westSet) { westSet = true; setupDeadWall(); }
     }
     function finishHand() {   // the hand is over: the tiles open, then the result and the winner's name, then the buttons
-      var S = GM.G, r = S.result; revealHands(S); [side, dock, winPanel, touchRow, claimMenu].forEach(function (el) { el.classList.add("mj-hide"); }); seats.forEach(function (b) { b.el.style.display = "none"; });
+      var S = GM.G, r = S.result, other = r.type !== 'exhausted' && r.winner !== 0; if (other) { GM.hold = true; GM.focus = r.winner; }   // someone else has won: the camera goes above their tiles first
+      revealHands(S); [side, dock, winPanel, touchRow, claimMenu].forEach(function (el) { el.classList.add("mj-hide"); }); seats.forEach(function (b) { b.el.style.display = "none"; });
       layout();
       GM.endTimer = setTimeout(function () {
-        renderResult(S); layout(); if (r.type !== "exhausted") winText(r.winner === 0 ? (NET.role ? chatMyName() : "You") : who(r.winner));
-        GM.endTimer = setTimeout(showEnd, 2000);
-      }, 1000);
+        renderResult(S); layout(); if (r.type !== "exhausted") showScore(S); else GM.endTimer = setTimeout(showEnd, 2000);
+      }, r.type === 'exhausted' ? 1000 : other ? 4400 : 3100);   // after a win all four hands are down first
     }
 
     // ---- the clock: 0 to 4 s the arrow picks East, from 5 s the deal, at 8 s the dead wall is set apart, at 9 s the game starts. It waits while a room gathers. ----
@@ -5166,7 +5349,7 @@ function playTileClick(kind) {
       if (fu < 30) fu = 30;                               // an open hand with no fu still scores 30
     }
     var r = finish(yaku, all, ctx, fu, 'standard');
-    if (r) r.wait = wait;
+    if (r) { r.wait = wait; r.sets = groups; r.pair = pair; }   // which tiles made it, for the count after a win
     return r;
   }
   // The best reading of a winning hand. hand: concealed tiles with the winning tile; melds as above.
@@ -5509,7 +5692,7 @@ function playTileClick(kind) {
     delta[seat] += 1000 * sticksWon; S.sticks = 0;
     delta.forEach(function (d, q) { S.points[q] += d; });
     S.result = {
-      type: type, winner: seat, tile: t, from: from, how: how, shape: sc.shape, riichi: !!S.riichi[seat],
+      type: type, winner: seat, tile: t, from: from, how: how, shape: sc.shape, sets: sc.sets || null, pair: sc.pair, riichi: !!S.riichi[seat],
       yaku: sc.yaku, yakuman: sc.yakuman, han: sc.han, fu: sc.fu, base: sc.base, limit: sc.limit, dora: sc.dora, ura: sc.ura,
       doraInd: S.doraInd.slice(), uraInd: (S.riichi[seat] ? uraInds(S) : []), value: value, delta: delta, sticks: sticksWon, honba: h,
       dealer: dealerWin
